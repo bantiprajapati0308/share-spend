@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { Row, Col, Spinner } from 'react-bootstrap';
 import { Plus, PencilSquare, CheckCircleFill, ExclamationTriangleFill, ExclamationCircleFill } from 'react-bootstrap-icons';
@@ -51,10 +51,21 @@ function AddExpenseForm({
     const { categories } = useCategoryContext();
     const quickAddStatus = useSelector((state) => state.quickAdd.status);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const initializedEditKeyRef = useRef(null);
 
     // Populate form when editing
     useEffect(() => {
-        if (!isEditMode || !editingTransaction) return;
+        if (!isEditMode || !editingTransaction) {
+            initializedEditKeyRef.current = null;
+            return;
+        }
+
+        // Inline quick-add updates its transaction object as fields are confirmed.
+        // Initialize once per edit session so those updates do not overwrite form input.
+        const editKey = editingTransaction.id ?? (inlineQuickAddEdit ? 'inline-quick-add' : editingTransaction);
+        if (initializedEditKeyRef.current === editKey) return;
+        initializedEditKeyRef.current = editKey;
+
         // AI returns "expense"; the shared form toggle uses "spend".
         setTransactionType(editingTransaction.type === 'income' ? 'income' : 'spend');
         setExpenseName(editingTransaction.name || '');
@@ -86,7 +97,7 @@ function AddExpenseForm({
         } else {
             setPersonName('');
         }
-    }, [isEditMode, editingTransaction, categories]);
+    }, [isEditMode, editingTransaction, categories, inlineQuickAddEdit]);
 
     const resetForm = () => {
         setExpenseName('');
