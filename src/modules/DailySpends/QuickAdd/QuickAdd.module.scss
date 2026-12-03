@@ -53,7 +53,7 @@
 .transactionNumber { display:grid; place-items:center; width:21px; height:21px; border-radius:50%; color:$primary-700; background:$primary-50; border:1px solid $primary-200; font-size:11px; font-weight:$font-weight-bold; }
 .reviewMetaRow { margin-top:.55rem; color:$text-secondary; font-size:.78rem; }
 .reviewMetaLine { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; margin-top:.25rem; color:$text-secondary; font-size:.76rem; }
-.reviewFieldControl { display:flex; align-items:center; gap:.25rem; min-width:0; select { flex:1; } }
+.reviewFieldControl { display:flex; align-items:center; gap:.25rem; min-width:0; select, textarea { flex:1; } textarea { min-height:2.5rem; resize:vertical; } }
 .personNameDropdown { min-width:0; width:100%; }
 .reviewConfirmButton { display:inline-flex; align-items:center; justify-content:center; flex:0 0 24px; width:24px; height:24px; padding:0; border:0; border-radius:50%; background:$success-100; color:$success-700; &:disabled { opacity:.4; cursor:not-allowed; } &:not(:disabled):hover { background:$success-200; } }
 .reviewValueGrid { display:grid; grid-template-columns:1.25fr .75fr 1.2fr 1.25fr; gap:.38rem; margin-top:.35rem; }
@@ -68,7 +68,7 @@
 .transactionType { color:$text-tertiary; font-size:11px; text-transform:capitalize; }
 .amountInputWrap { display:flex; align-items:center; color:$text-primary; font-weight:$font-weight-bold; input { max-width:70px; border:0; padding:0; background:transparent; color:inherit; font:inherit; text-align:right; &:focus { outline:0; border-bottom:1px solid $primary-400; } } }
 .reviewFields { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.55rem; margin-top:.75rem; }
-.reviewField, .noteField { display:block; min-width:0; span { display:flex; align-items:center; gap:.3rem; margin-bottom:.25rem; color:$text-secondary; font-size:11px; font-weight:$font-weight-semibold; } select, input { width:100%; min-width:0; border:1px solid $neutral-300; border-radius:$radius-md; background:#fff; padding:.42rem .5rem; color:$text-primary; font-size:$font-size-sm; &:focus { outline:0; border-color:$primary-500; } } small { display:block; color:$text-tertiary; font-size:11px; margin-top:.2rem; } }
+.reviewField, .noteField { display:block; min-width:0; span { display:flex; align-items:center; gap:.3rem; margin-bottom:.25rem; color:$text-secondary; font-size:11px; font-weight:$font-weight-semibold; } select, input, textarea { width:100%; min-width:0; border:1px solid $neutral-300; border-radius:$radius-md; background:#fff; padding:.42rem .5rem; color:$text-primary; font-size:$font-size-sm; &:focus { outline:0; border-color:$primary-500; } } small { display:block; color:$text-tertiary; font-size:11px; margin-top:.2rem; } }
 .noteField { margin-top:.6rem; }
 .confidenceBadge { display:inline-flex; align-items:center; gap:.2rem; padding:.12rem .32rem; border-radius:$radius-full; font-size:10px; text-transform:capitalize; }.confidencewarning { color:$warning-800; background:$warning-100; }.confidencealert { color:$danger-700; background:$danger-100; }
 .fieldnormal { border-color:$neutral-300 !important; background:#fff !important; }

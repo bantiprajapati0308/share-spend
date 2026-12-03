@@ -32,8 +32,10 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
         { field: 'name', label: personNameType ? 'Person name' : 'Expense name', value: transaction.name || (personNameType ? 'Select person' : 'Untitled expense'), ...stateFor('name') },
         { field: 'date', label: 'Date & time', value: formatQuickAddDateTime(transaction), ...dateState },
     ];
+    const noteState = stateFor('note');
     const summaryBadges = [
         ...reviewFields,
+        { field: 'note', label: 'Notes', value: transaction.note || '', ...noteState },
         { field: 'paymentMethod', label: 'Payment method', value: displayPaymentMethod(paymentMethods, transaction.paymentMethod), ...stateFor('paymentMethod') },
     ].filter((item) => item.status !== 'confirmed' && item.confidence !== 'high');
     const categoryNeedsReview = summaryBadges.some((item) => item.field === 'category');
@@ -131,6 +133,31 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
                 </div>)}
             </div>
             <div className={styles.reviewMetaLine}><span>Payment method:</span>{paymentNeedsReview ? <div className={styles.reviewFieldControl}><select className={styles.quickPaymentSelect} value={transaction.paymentMethod || ''} onChange={(event) => update({ paymentMethod: event.target.value || null, paymentMethodConfidence: 'high', paymentMethodStatus: 'confirmed' })}><option value="">Choose payment method</option>{paymentMethods.map((method) => <option key={method.value} value={method.value}>{method.label}</option>)}</select><button type="button" className={styles.reviewConfirmButton} disabled={!transaction.paymentMethod} onClick={() => confirmField('paymentMethod')} aria-label="Accept suggested payment method" title="Accept suggested payment method"><CheckCircleFill size={16} /></button></div> : <strong>{displayPaymentMethod(paymentMethods, transaction.paymentMethod)}</strong>}</div>
+            <div className={styles.noteField}>
+                <span>Notes</span>
+                <div className={styles.reviewFieldControl}>
+                    <textarea
+                        aria-label={`Notes for transaction ${index + 1}`}
+                        placeholder="Add a note..."
+                        rows={2}
+                        value={transaction.note || ''}
+                        onChange={(event) => update({
+                            note: event.target.value,
+                            noteConfidence: 'high',
+                            noteStatus: 'pending',
+                        })}
+                    />
+                    <button
+                        type="button"
+                        className={styles.reviewConfirmButton}
+                        onClick={() => confirmField('note')}
+                        aria-label={noteState.status === 'confirmed' ? 'Notes confirmed' : 'Confirm notes'}
+                        title={noteState.status === 'confirmed' ? 'Notes confirmed' : 'Confirm notes'}
+                    >
+                        <CheckCircleFill size={16} />
+                    </button>
+                </div>
+            </div>
             </>}
 
             {isEditing && <div className={styles.inlineEditor}>
