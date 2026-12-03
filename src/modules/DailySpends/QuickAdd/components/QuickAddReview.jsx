@@ -6,7 +6,7 @@ import { getReviewSaveState } from '../quickAddUtils';
 import styles from '../QuickAdd.module.scss';
 
 function QuickAddReview({ transactions, categories, paymentMethods, warnings, tokenUsage, onChange, onRemove, onSave, saving }) {
-    const needsReview = transactions.some((item) => ['categoryConfidence', 'amountConfidence', 'nameConfidence', 'dateConfidence', 'timeConfidence', 'paymentMethodConfidence'].some((key) => item[key] === 'low' || item[key] === 'medium'));
+    const needsReview = transactions.some((item) => ['categoryConfidence', 'amountConfidence', 'nameConfidence', 'dateConfidence', 'timeConfidence', 'paymentMethodConfidence', 'noteConfidence'].some((key) => item[key] === 'low' || item[key] === 'medium'));
     const saveState = getReviewSaveState(transactions);
     const reviewMessages = [
         ...(needsReview ? ['Please review the highlighted fields before saving. AI suggestions can be wrong.'] : []),
