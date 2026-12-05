@@ -1,6 +1,7 @@
 import apiClient from '../apiClient';
 
 export const dailySpendsApi = {
+    getTransactionYears: () => apiClient.get('/api/daily-spends/years'),
     /**
      * Fetch transactions.
      * Pass { startDate, endDate } (YYYY-MM-DD strings) to let the server filter

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { ToastContainer, toast } from 'react-toastify';
 import TopBar from './TopBar';
 import BottomNavigation from './BottomNavigation';
@@ -21,9 +21,12 @@ const BorrowLend = lazy(() => import('../modules/BorrowLend'));
 const HelpCenter = lazy(() => import('../modules/HelpCenter'));
 const SecuritySettings = lazy(() => import('../pages/settings/security/SecuritySettings'));
 const ResponsePreferences = lazy(() => import('../pages/settings/ResponsePreferences'));
+const YearlyMasterReport = lazy(() => import('../modules/DailySpends/reporting/YearlyMasterReport'));
 
 function AppContent({ user, profileReady }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isYearlyReport = location.pathname === '/yearly-report';
   const { pendingInvites, setPendingInvites, refreshInvites } = useInviteCheck(user?.email);
   const [activeInvite, setActiveInvite] = useState(null);
   const [aiAccess, setAiAccess] = useState({ email: '', enabled: false });
@@ -89,9 +92,9 @@ function AppContent({ user, profileReady }) {
 
   return (
     <CategoryProvider bootstrapReady={profileReady}>
-      <div className={styles.appShell}>
+      <div className={`${styles.appShell} ${isYearlyReport ? styles.appShellStandalone : ''}`}>
         <ErrorBoundary>
-          <TopBar onInviteNotificationClick={handleInviteNotificationClick} />
+          {!isYearlyReport && <TopBar onInviteNotificationClick={handleInviteNotificationClick} />}
           <Suspense fallback={<InlineLoader />}>
             <Routes>
               <Route path="/" element={<Navigate to="/daily-expenses" />} />
@@ -104,12 +107,13 @@ function AppContent({ user, profileReady }) {
               <Route path="/help" element={<HelpCenter />} />
               <Route path="/settings/security" element={<SecuritySettings />} />
               <Route path="/settings" element={<ResponsePreferences />} />
+              <Route path="/yearly-report" element={<YearlyMasterReport />} />
               <Route path="*" element={<Navigate to="/" />} />
             </Routes>
           </Suspense>
         </ErrorBoundary>
 
-        <BottomNavigation />
+        {!isYearlyReport && <BottomNavigation />}
         <ToastContainer
           position="top-center"
           autoClose={2000}

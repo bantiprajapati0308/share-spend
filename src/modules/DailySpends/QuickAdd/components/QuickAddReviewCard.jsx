@@ -108,6 +108,15 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
                                     <InfoCircle size={14} />
                                 </button>
                                 <span className={styles.confidencePopover} role="tooltip">{explanation}</span>
+                                <button
+                                    type="button"
+                                    className={styles.confidenceConfirmButton}
+                                    onClick={() => confirmField(badge.field)}
+                                    aria-label={`Confirm ${badge.label}`}
+                                    title={`Confirm ${badge.label}`}
+                                >
+                                    <CheckCircleFill size={14} />
+                                </button>
                             </span>
                         );
                     })}

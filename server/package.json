@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "cleanup-duplicate-categories": "node src/scripts/cleanupDuplicateUserCategories.js",
     "backfill-reminder-fields": "node src/scripts/backfillReminderFields.js"
   },
   "dependencies": {
