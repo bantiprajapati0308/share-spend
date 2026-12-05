@@ -16,6 +16,7 @@ const PAYMENT_METHODS = [
     { id: 'cash', value: 'cash', label: 'Cash' },
     { id: 'upi', value: 'upi', label: 'Online Banking' },
     { id: 'credit_card', value: 'credit_card', label: 'Credit Card' },
+    { id: 'bank_transfer', value: 'bank_transfer', label: 'Bank Transfer' },
 ];
 
 // Deep-equal comparison for plain JSON-serialisable values

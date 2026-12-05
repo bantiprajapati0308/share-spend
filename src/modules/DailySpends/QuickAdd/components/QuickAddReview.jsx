@@ -37,6 +37,24 @@ function QuickAddReview({ transactions, categories, paymentMethods, warnings, to
         return () => document.removeEventListener('pointerdown', handlePointerDown);
     }, [showTokenUsage]);
 
+    useEffect(() => {
+        const handleEnterToSave = (event) => {
+            const target = event.target;
+            if (
+                event.key === 'Enter'
+                && !event.shiftKey
+                && !event.ctrlKey
+                && !event.metaKey
+                && !['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target?.tagName)
+            ) {
+                event.preventDefault();
+                if (!saving && transactions.length) onSave();
+            }
+        };
+        document.addEventListener('keydown', handleEnterToSave);
+        return () => document.removeEventListener('keydown', handleEnterToSave);
+    }, [onSave, saving, transactions.length]);
+
     return (
         <section className={styles.reviewSection} aria-live="polite">
             <div className={styles.reviewHeading}>
@@ -88,7 +106,7 @@ function QuickAddReview({ transactions, categories, paymentMethods, warnings, to
                     onRemove={onRemove}
                 />
             ))}</div>
-            <div className={styles.reviewFooter}><div><span>Total amount</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><button type="button" className={styles.saveButton} disabled={saving || !transactions.length || saveState.disabled} onClick={onSave}>{saving ? 'Saving…' : `Save (${transactions.length})`}</button></div>
+            <div className={styles.reviewFooter}><div><span>Total amount</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><button type="button" className={styles.saveButton} disabled={saving || !transactions.length || saveState.disabled} onClick={onSave}>{saving ? 'Saving…' : `Save (${transactions.length}) · Enter`}</button></div>
         </section>
     );
 }

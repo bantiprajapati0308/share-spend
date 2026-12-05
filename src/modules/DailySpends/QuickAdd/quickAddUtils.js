@@ -114,7 +114,7 @@ export const categoryForId = (categories, categoryId) =>
     categories.find((category) => category.id === categoryId) || null;
 
 export const transactionPayload = (transaction, category) => ({
-    type: transaction.type === 'income' ? 'income' : 'spend',
+    type: ['income', 'borrow'].includes(transaction.type) ? 'income' : 'spend',
     name: transaction.name?.trim() || 'Untitled transaction',
     amount: Number(transaction.amount),
     categoryId: category?.id || transaction.categoryId || null,
@@ -126,5 +126,9 @@ export const transactionPayload = (transaction, category) => ({
     paymentMethodId: transaction.paymentMethod || null,
 });
 
-export const displayPaymentMethod = (paymentMethods, value) =>
-    paymentMethods.find((method) => method.value === value)?.label || value?.replaceAll('_', ' ') || 'Not selected';
+export const displayPaymentMethod = (paymentMethods, value) => {
+    const label = paymentMethods.find((method) => method.value === value)?.label || value?.replaceAll('_', ' ') || 'Not selected';
+    if (/online banking/i.test(label)) return 'UPI';
+    if (/credit card/i.test(label)) return 'Card';
+    return label;
+};

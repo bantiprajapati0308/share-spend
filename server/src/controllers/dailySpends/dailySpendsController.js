@@ -7,6 +7,10 @@ const { normalizeDateString } = require('../../utils/dateUtils');
 
 const col = (uid) => db.collection('users').doc(uid).collection('dailySpends');
 const catCol = (uid) => db.collection('users').doc(uid).collection('categories');
+const quickAddPreferencesDoc = (uid) => db.collection('users')
+    .doc(uid)
+    .collection('settings')
+    .doc('quickAddPreferences');
 
 /** Shared ID for the credit-card payment method and its companion income category. */
 const CREDIT_CARD_ID = 'credit_card';
@@ -35,6 +39,28 @@ const buildCreditCardIncome = (spendBody, spendId, category) => ({
     creditCardSpendId: spendId,
     isCreditCardCompanion: true,
 });
+
+const addCategoryPaymentMethodsToBatch = (batch, uid, transactions, timestamp) => {
+    const categoryPaymentMethods = {};
+    for (const transaction of transactions) {
+        if (
+            typeof transaction.categoryId === 'string'
+            && transaction.categoryId
+            && typeof transaction.paymentMethodId === 'string'
+            && transaction.paymentMethodId
+            && transaction.isCreditCardCompanion !== true
+        ) {
+            categoryPaymentMethods[transaction.categoryId] = transaction.paymentMethodId;
+        }
+    }
+
+    if (Object.keys(categoryPaymentMethods).length) {
+        batch.set(quickAddPreferencesDoc(uid), {
+            categoryPaymentMethods,
+            updatedAt: timestamp,
+        }, { merge: true });
+    }
+};
 
 // GET /api/daily-spends?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD[&type=spend|income]
 const getTransactions = async (req, res) => {
@@ -78,7 +104,10 @@ const addTransaction = async (req, res) => {
     try {
         const now = FieldValue.serverTimestamp();
         const data = { ...req.body, userId: req.uid, createdAt: now, updatedAt: now };
-        const ref = await col(req.uid).add(data);
+        const ref = col(req.uid).doc();
+        const batch = db.batch();
+        batch.set(ref, data);
+        addCategoryPaymentMethodsToBatch(batch, req.uid, [req.body], now);
 
         let companion = null;
         if (req.body.type === 'spend' && req.body.paymentMethodId === CREDIT_CARD_ID) {
@@ -90,10 +119,13 @@ const addTransaction = async (req, res) => {
                     createdAt: now,
                     updatedAt: now,
                 };
-                const companionRef = await col(req.uid).add(companionData);
+                const companionRef = col(req.uid).doc();
+                batch.set(companionRef, companionData);
                 companion = { id: companionRef.id, ...buildCreditCardIncome(req.body, ref.id, ccCategory) };
             }
         }
+
+        await batch.commit();
 
         if (req.body.type === 'spend') {
             const latestDate = normalizeDateString(req.body.date);
@@ -148,6 +180,8 @@ const addTransactionsBulk = async (req, res) => {
             created.push(result);
         }
 
+        addCategoryPaymentMethodsToBatch(batch, req.uid, transactions, now);
+
         await batch.commit();
 
         const user = await UserRepository.getUser(req.uid);
@@ -182,7 +216,10 @@ const updateTransaction = async (req, res) => {
         if (!existing.exists) return notFound(res, 'Transaction not found');
 
         const previous = { id: existing.id, ...existing.data() };
-        await ref.update({ ...req.body, updatedAt: now });
+        const updateBatch = db.batch();
+        updateBatch.update(ref, { ...req.body, updatedAt: now });
+        addCategoryPaymentMethodsToBatch(updateBatch, req.uid, [{ ...previous, ...req.body }], now);
+        await updateBatch.commit();
 
         const isNowCreditCard =
             req.body.type === 'spend' && req.body.paymentMethodId === CREDIT_CARD_ID;

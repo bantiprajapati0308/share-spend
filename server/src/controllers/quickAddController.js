@@ -15,7 +15,7 @@ function validateParsedResponse(obj) {
 
     for (const t of obj.transactions) {
         if (typeof t !== 'object') return false;
-        if (!['expense', 'income'].includes(t.type)) return false;
+        if (!['expense', 'income', 'lend', 'borrow'].includes(t.type)) return false;
         if (!(typeof t.amount === 'number' || t.amount === null)) return false;
         const stringOrNull = (v) => v === null || typeof v === 'string';
         const confidenceOrNull = (v) => v === null || ['high', 'medium', 'low'].includes(v);
@@ -29,6 +29,9 @@ function validateParsedResponse(obj) {
         if (!stringOrNull(t.paymentMethod)) return false;
         if (!confidenceOrNull(t.paymentMethodConfidence)) return false;
         if (!stringOrNull(t.note)) return false;
+        if (typeof t.inferredFields?.dateInferred !== 'boolean') return false;
+        if (typeof t.inferredFields?.timeInferred !== 'boolean') return false;
+        if (typeof t.inferredFields?.paymentInferred !== 'boolean') return false;
     }
 
     return true;
@@ -62,7 +65,7 @@ async function getRecentTransactions(uid) {
         .doc(uid)
         .collection('dailySpends')
         .orderBy('createdAt', 'desc')
-        .limit(5)
+        .limit(50)
         .get();
 
     return snapshot.docs
@@ -80,6 +83,15 @@ async function getRecentTransactions(uid) {
                 paymentMethod: textOrNull(transaction.paymentMethodId, 50),
             };
         });
+}
+
+async function getQuickAddPreferences(uid) {
+    const snapshot = await db.collection('users')
+        .doc(uid)
+        .collection('settings')
+        .doc('quickAddPreferences')
+        .get();
+    return snapshot.exists ? snapshot.data() : {};
 }
 
 function getCurrentDateTime(timezone, now = new Date()) {
@@ -102,11 +114,99 @@ function getCurrentDateTime(timezone, now = new Date()) {
     };
 }
 
+function getClientDateTime(clientTimestamp, timezoneOffset) {
+    if (clientTimestamp === undefined && timezoneOffset === undefined) {
+        return { ...getCurrentDateTime(DEFAULT_TIMEZONE), timezone: DEFAULT_TIMEZONE };
+    }
+
+    if (
+        typeof clientTimestamp !== 'string'
+        || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(clientTimestamp)
+        || !isValidDate(clientTimestamp.slice(0, 10))
+        || !Number.isInteger(timezoneOffset)
+        || timezoneOffset < -840
+        || timezoneOffset > 840
+    ) {
+        return null;
+    }
+    const timestamp = Date.parse(clientTimestamp);
+    if (!Number.isFinite(timestamp)) return null;
+
+    const localDate = new Date(timestamp + timezoneOffset * 60 * 1000);
+    const pad = (value) => String(value).padStart(2, '0');
+    const sign = timezoneOffset >= 0 ? '+' : '-';
+    const absoluteOffset = Math.abs(timezoneOffset);
+    return {
+        currentDate: `${localDate.getUTCFullYear()}-${pad(localDate.getUTCMonth() + 1)}-${pad(localDate.getUTCDate())}`,
+        currentTime: `${pad(localDate.getUTCHours())}:${pad(localDate.getUTCMinutes())}`,
+        timezone: `UTC${sign}${pad(Math.floor(absoluteOffset / 60))}:${pad(absoluteOffset % 60)}`,
+    };
+}
+
+function isValidDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isSupportedContextValue(value) {
+    return typeof value === 'string' && value.trim().length > 0 && value.length <= 100;
+}
+
+function sanitizeOverrides(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    const overrides = {};
+    if (['expense', 'income', 'lend', 'borrow'].includes(value.type)) overrides.type = value.type;
+    if (isSupportedContextValue(value.paymentMethod)) overrides.paymentMethod = value.paymentMethod;
+    if (isValidDate(value.date)) overrides.date = value.date;
+    if (typeof value.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.time)) overrides.time = value.time;
+    return overrides;
+}
+
+function sanitizeTransactionOverrides(value) {
+    if (!Array.isArray(value)) return [];
+    return value.slice(0, 20).reduce((overrides, entry) => {
+        const validTargetText = typeof entry?.targetText === 'string'
+            && entry.targetText.trim().length > 0
+            && entry.targetText.length <= 500;
+        if (
+            !entry
+            || typeof entry !== 'object'
+            || !Number.isInteger(entry.lineNumber)
+            || entry.lineNumber < 0
+            || entry.lineNumber > 2000
+            || !validTargetText
+        ) return overrides;
+
+        const sanitized = {
+            lineNumber: entry.lineNumber,
+            targetText: entry.targetText.slice(0, 500),
+        };
+        if (isValidDate(entry.date)) sanitized.date = entry.date;
+        if (typeof entry.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time)) sanitized.time = entry.time;
+        if (isSupportedContextValue(entry.paymentMethod)) sanitized.paymentMethod = entry.paymentMethod;
+        if (['expense', 'income', 'lend', 'borrow'].includes(entry.type)) sanitized.type = entry.type;
+        if (Object.keys(sanitized).length > 2) overrides.push(sanitized);
+        return overrides;
+    }, []);
+}
+
 // POST /api/quick-add/parse
 const parse = async (req, res) => {
     try {
-        const { text = '', image = null } = req.body || {};
+        const {
+            text = '',
+            image = null,
+            clientTimestamp,
+            timezoneOffset,
+            defaultPaymentMethod,
+            recentCategoryPaymentMethods = {},
+            transactionOverrides = [],
+            overrides = {},
+        } = req.body || {};
         if (typeof text !== 'string' || (!text.trim() && !image)) return badRequest(res, 'Add a description or receipt image');
+        const clientDateTime = getClientDateTime(clientTimestamp, timezoneOffset);
+        if (!clientDateTime) return badRequest(res, 'Provide a valid client timestamp and timezone offset');
 
         let validatedImage = null;
         if (image) {
@@ -125,21 +225,45 @@ const parse = async (req, res) => {
         const uid = req.uid; // set by auth middleware
 
         // Provide optional context to the AI — helps mapping but not required.
-        const [categories, paymentMethods, recentTransactions] = await Promise.all([
+        const [categories, paymentMethods, recentTransactions, preferences] = await Promise.all([
             getUserCategories(uid),
             getPaymentMethods(),
             getRecentTransactions(uid),
+            getQuickAddPreferences(uid),
         ]);
         const categoryNamesById = new Map(categories.map((category) => [category.id, category.name]));
         const categoryNamesByName = new Map(
             categories.map((category) => [String(category.name).toLowerCase(), category.name])
         );
         const paymentMethodLabels = new Map(paymentMethods.map((method) => [method.value, method.label]));
+        const categoryPaymentHabits = {};
+        const clientCategoryPaymentMethods = recentCategoryPaymentMethods
+            && typeof recentCategoryPaymentMethods === 'object'
+            && !Array.isArray(recentCategoryPaymentMethods)
+            ? recentCategoryPaymentMethods
+            : {};
+        Object.entries(clientCategoryPaymentMethods).slice(0, 30).forEach(([category, method]) => {
+            if (isSupportedContextValue(category) && isSupportedContextValue(method)) {
+                categoryPaymentHabits[category] = method;
+            }
+        });
+        const savedHabits = preferences.categoryPaymentMethods || {};
+        if (savedHabits && typeof savedHabits === 'object' && !Array.isArray(savedHabits)) {
+            Object.entries(savedHabits).forEach(([category, method]) => {
+                if (isSupportedContextValue(category) && isSupportedContextValue(method)) {
+                    categoryPaymentHabits[categoryNamesById.get(category) || category] = method;
+                }
+            });
+        }
+
         const promptHistory = recentTransactions.map(({ type, name, category, categoryId, paymentMethod }) => {
             const categoryValue = category || categoryId;
             const categoryName = typeof categoryValue === 'string'
                 ? categoryNamesById.get(categoryValue) || categoryNamesByName.get(categoryValue.toLowerCase()) || null
                 : null;
+            if (categoryName && isSupportedContextValue(paymentMethod) && !categoryPaymentHabits[categoryName]) {
+                categoryPaymentHabits[categoryName] = paymentMethod;
+            }
             return {
                 type,
                 name,
@@ -147,16 +271,24 @@ const parse = async (req, res) => {
                 paymentMethod: paymentMethodLabels.get(paymentMethod) || null,
             };
         });
-        const timezone = DEFAULT_TIMEZONE;
-        const { currentDate, currentTime } = getCurrentDateTime(timezone);
+        const { currentDate, currentTime, timezone } = clientDateTime;
+        const requestedDefaultPaymentMethod = isSupportedContextValue(defaultPaymentMethod)
+            ? defaultPaymentMethod
+            : preferences.defaultPaymentMethod || 'upi';
 
         const parsed = await parseText(text, {
             currentDate,
             currentTime,
+            clientTimestamp,
+            timezoneOffset,
             categories,
             paymentMethods,
             timezone,
             recentTransactions: promptHistory,
+            defaultPaymentMethod: requestedDefaultPaymentMethod,
+            recentCategoryPaymentMethods: categoryPaymentHabits,
+            transactionOverrides: sanitizeTransactionOverrides(transactionOverrides),
+            overrides: sanitizeOverrides(overrides),
             image: validatedImage,
         });
 

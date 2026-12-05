@@ -13,24 +13,25 @@ const QUICK_ADD_RESPONSE_SCHEMA = {
             items: {
                 type: 'object',
                 properties: {
-                    type: { type: 'string', enum: ['expense', 'income'] },
+                    type: { type: 'string', enum: ['expense', 'income', 'lend', 'borrow'] },
                     amount: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-                    categoryName: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-                    categoryConfidence: { anyOf: [{ type: 'string', enum: ['high', 'medium', 'low'] }, { type: 'null' }] },
-                    name: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+                    title: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+                    category: { anyOf: [{ type: 'string' }, { type: 'null' }] },
                     date: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-                    dateConfidence: { anyOf: [{ type: 'string', enum: ['high', 'medium', 'low'] }, { type: 'null' }] },
                     time: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-                    timeConfidence: { anyOf: [{ type: 'string', enum: ['high', 'medium', 'low'] }, { type: 'null' }] },
                     paymentMethod: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-                    paymentMethodConfidence: { anyOf: [{ type: 'string', enum: ['high', 'medium', 'low'] }, { type: 'null' }] },
                     note: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+                    inferredFields: {
+                        type: 'object',
+                        properties: {
+                            dateInferred: { type: 'boolean' },
+                            timeInferred: { type: 'boolean' },
+                            paymentInferred: { type: 'boolean' },
+                        },
+                        required: ['dateInferred', 'timeInferred', 'paymentInferred'],
+                    },
                 },
-                required: [
-                    'type', 'amount', 'categoryName', 'categoryConfidence', 'name',
-                    'date', 'dateConfidence', 'time', 'timeConfidence', 'paymentMethod',
-                    'paymentMethodConfidence', 'note',
-                ],
+                required: ['type', 'amount', 'title', 'category', 'date', 'time', 'paymentMethod', 'note', 'inferredFields'],
             },
         },
         warnings: { type: 'array', items: { type: 'string' } },
@@ -46,6 +47,10 @@ function buildPrompt(text, currentDate, options = {}) {
         timezone = DEFAULT_TIMEZONE,
         currentTime = null,
         recentTransactions = [],
+        defaultPaymentMethod = 'upi',
+        recentCategoryPaymentMethods = {},
+        transactionOverrides = [],
+        overrides = {},
     } = options;
     const activeCategories = Array.isArray(categories) ? categories : [];
     const validPaymentMethods = Array.isArray(paymentMethods) ? paymentMethods : [];
@@ -66,17 +71,39 @@ function buildPrompt(text, currentDate, options = {}) {
         category: typeof transaction?.category === 'string' ? transaction.category.slice(0, 100) : null,
         paymentMethod: typeof transaction?.paymentMethod === 'string' ? transaction.paymentMethod.slice(0, 50) : null,
     })));
+    const categoryPaymentHabits = JSON.stringify(
+        Object.fromEntries(Object.entries(recentCategoryPaymentMethods || {}).slice(0, 30))
+    );
+    const perTransactionOverrides = JSON.stringify(
+        (Array.isArray(transactionOverrides) ? transactionOverrides : []).slice(0, 20).map((entry) => ({
+            lineNumber: entry.lineNumber,
+            targetText: typeof entry.targetText === 'string' ? entry.targetText.slice(0, 500) : '',
+            ...(entry.date ? { date: entry.date } : {}),
+            ...(entry.time ? { time: entry.time } : {}),
+            ...(entry.paymentMethod ? { paymentMethod: entry.paymentMethod } : {}),
+            ...(entry.type ? { type: entry.type } : {}),
+        }))
+    );
+    const availableDefaultPaymentMethod = validPaymentMethods.find((method) => (
+        method.value === defaultPaymentMethod
+        || String(method.label).toLowerCase() === String(defaultPaymentMethod).toLowerCase()
+    ))?.value || defaultPaymentMethod;
 
-    return `Extract readable expenses or income from the user's text and optional receipt/image. Read English, Hindi, and Hinglish. Return only JSON matching the response schema. For itemized receipts, group items by category and total each group; do not duplicate text/image purchases. If no transaction is readable, return an empty transactions list and explain in warnings.
+    return `Extract every distinct transaction from the user's text and optional receipt/image. Read English, Hindi, Hinglish, and Romanized Hindi. Return only JSON matching the response schema. For itemized receipts, group items by category and total each group; do not duplicate text/image purchases. If no transaction is readable, return an empty transactions list and explain in warnings.
 
-Local date/time: ${currentDate} ${currentTime || 'not provided'} (${timezone}). Resolve relative dates/times using this local time. "Now"/"abhi" uses it; precise durations subtract from it. Explicit dates/times are high confidence. For "today morning/afternoon/evening/night" or "aaj subah/dopahar/shaam/raat", use today with 10:00/14:00/18:00/22:00 respectively and medium time confidence. Otherwise use the supplied local date/time with medium confidence. Return date YYYY-MM-DD and time HH:MM:SS.
+Local date/time: ${currentDate} ${currentTime || 'not provided'} (${timezone}). This is the user's supplied current local time; do not substitute the server date/time. If no date is stated, use this local date; set inferredFields.dateInferred=true. Resolve relative dates and durations relative to this local time ("yesterday"/"kal raat", "2 hours ago"). If a transaction has no time clue, use this exact local time and set inferredFields.timeInferred=true. A time clue includes an exact time, a relative duration, or a time-of-day phrase. For "subah"/morning use 09:00; for "raat"/dinner use 21:00 unless an exact time is given; when such a clue exists, set timeInferred=false. Return date YYYY-MM-DD and time HH:mm. Mark the date as inferred when it comes from a relative expression or a default.
 
-Use only names in ActiveCategories and payment methods in PaymentMethods. Set categoryName to an exact category name: explicitly stated = high confidence; clear inference = medium. If uncertain, choose the first category in the matching expense/income list and mark low confidence; use null only if that list is empty. Return a payment method's value from its {value,label} entry. For lending/borrowing, map money the user gives to Lent expense, a loan received to Borrowed income, the user's repayment to Borrowed Pay expense, and money repaid to the user to Repayment income, when those categories exist. Resolve direction from the full English/Hindi/Hinglish sentence (e.g. udhar liya/diya, wapas, chukaya); don't classify gifts or unrelated income as loans. Use the explicitly named person's name, not a generic label. Keep ordinary transaction names concise; put extra context in note.
+Return type as expense, income, lend, or borrow. Classify each entry from its own text; default ordinary spending to expense and money received to income. For lending/borrowing, use lend when the user gives money and borrow when they receive a loan. Choose category as an exact name from ActiveCategories: lend -> Lent (spend); borrow -> Borrowed (income); repayments -> Borrowed Pay (spend) or Repayment (income); use another applicable exact category for ordinary expenses/income. Resolve direction from the full sentence; don't classify gifts or unrelated income as loans. Use the explicitly named person's name as title for lend/borrow; otherwise return a concise merchant/item title. Put extra context in note.
 
-An explicitly stated payment method always wins. If missing, use Online Banking with low confidence only when available; otherwise use null. If an explicit method is unavailable, use null and explain in warnings. Never guess unreadable amounts or facts. Recent transactions are style context only; never copy their amounts, dates, times, names, categories, or methods as facts for this input.
+The UI may provide a separate list of per-transaction overrides. lineNumber is zero-based in the input; targetText identifies the transaction text selected when the chip was used and can be a substring of its current line. Match each override to only that transaction. The UI may append the plain text "Credit Card", "Online Pay", or a standalone HH:mm value beside an entry; treat these as chip values, not part of the title or note. Map "Credit Card" to a credit-card payment and "Online Pay" to UPI. Apply every provided field exactly, even if the rough note suggests another value, with no spillover to other entries. Mark dateInferred, timeInferred, and paymentInferred false for fields set by these overrides. Per-transaction overrides: ${perTransactionOverrides}
+
+Map gpay, phonepe, paytm, upi, online pay, and QR to the matching UPI/Online Banking method; cash/note to Cash; card/cc/swiped/credit card to Card/Credit Card; use only a supported PaymentMethods value. If no method is stated or overridden, use the method in RecentCategoryPaymentMethods matching the inferred category, otherwise DefaultPaymentMethod. Set inferredFields.paymentInferred=true when choosing a default/habit. If an SMS/notification is pasted, extract exact amount, merchant, transaction date/time, and payment mode unless the user has selected an explicit override for that entry; do not replace available SMS facts with defaults. Never guess unreadable amounts or facts. Recent transactions are context only; never copy their amounts, dates, times, names, or methods as facts.
 
 ActiveCategories: ${catList}
 PaymentMethods: ${pmList}
+DefaultPaymentMethod: ${availableDefaultPaymentMethod}
+RecentCategoryPaymentMethods: ${categoryPaymentHabits}
+Additional parser context: ${JSON.stringify(overrides)}
 Recent transactions (type, name, category, payment method only): ${transactionHistory}
 Input: """${text}"""`;
 }
@@ -90,7 +117,7 @@ function validateParsedResponse(obj) {
 
     for (const t of obj.transactions) {
         if (typeof t !== 'object') return false;
-        if (!['expense', 'income'].includes(t.type)) return false;
+        if (!['expense', 'income', 'lend', 'borrow'].includes(t.type)) return false;
         if (!(typeof t.amount === 'number' || t.amount === null)) return false;
         const stringOrNull = (v) => v === null || typeof v === 'string';
         const confidenceOrNull = (v) => v === null || ['high', 'medium', 'low'].includes(v);
@@ -104,9 +131,20 @@ function validateParsedResponse(obj) {
         if (!stringOrNull(t.paymentMethod)) return false;
         if (!confidenceOrNull(t.paymentMethodConfidence)) return false;
         if (!stringOrNull(t.note)) return false;
+        if (typeof t.inferredFields?.dateInferred !== 'boolean') return false;
+        if (typeof t.inferredFields?.timeInferred !== 'boolean') return false;
+        if (typeof t.inferredFields?.paymentInferred !== 'boolean') return false;
+        if (t.date && !isValidDate(t.date)) return false;
+        if (t.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time)) return false;
     }
 
     return true;
+}
+
+function isValidDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 // Complete optional inference metadata before strict validation.
@@ -116,36 +154,43 @@ function completeInferredFields(parsed, currentDate, currentTime) {
     for (const transaction of parsed.transactions) {
         if (!transaction || typeof transaction !== 'object') continue;
 
-        if (transaction.categoryConfidence === undefined) {
-            transaction.categoryConfidence = transaction.categoryId ? 'medium' : null;
+        if (!transaction.inferredFields || typeof transaction.inferredFields !== 'object') {
+            transaction.inferredFields = {
+                dateInferred: !transaction.date,
+                timeInferred: !transaction.time,
+                paymentInferred: !transaction.paymentMethod,
+            };
+        } else {
+            if (typeof transaction.inferredFields.dateInferred !== 'boolean') {
+                transaction.inferredFields.dateInferred = !transaction.date;
+            }
+            if (typeof transaction.inferredFields.paymentInferred !== 'boolean') {
+                transaction.inferredFields.paymentInferred = !transaction.paymentMethod;
+            }
+            if (typeof transaction.inferredFields.timeInferred !== 'boolean') {
+                transaction.inferredFields.timeInferred = !transaction.time;
+            }
         }
-        if (!['high', 'medium', 'low'].includes(transaction.categoryConfidence)) {
-            transaction.categoryConfidence = null;
+        if (!transaction.date) {
+            transaction.inferredFields.dateInferred = true;
         }
+        if (!transaction.time) transaction.inferredFields.timeInferred = true;
+        transaction.name = transaction.title;
+        transaction.categoryId = transaction.category;
+        transaction.categoryConfidence = transaction.category ? 'medium' : null;
+        transaction.nameConfidence = transaction.title ? 'high' : null;
+        transaction.amountConfidence = transaction.amount === null ? null : 'high';
+        transaction.note = transaction.note || '';
 
         if (transaction.date === undefined || transaction.date === null) {
             transaction.date = currentDate;
-            transaction.dateConfidence = 'medium';
-        } else if (!['high', 'medium', 'low'].includes(transaction.dateConfidence)) {
-            transaction.dateConfidence = 'medium';
         }
-
         if (!transaction.time) {
-            transaction.time = currentTime;
-            transaction.timeConfidence = 'medium';
-        } else if (transaction.timeConfidence === undefined) {
-            transaction.timeConfidence = 'medium';
+            transaction.time = currentTime.slice(0, 5);
         }
-        if (!['high', 'medium', 'low'].includes(transaction.timeConfidence)) {
-            transaction.timeConfidence = null;
-        }
-
-        if (transaction.paymentMethodConfidence === undefined) {
-            transaction.paymentMethodConfidence = null;
-        }
-        if (!['high', 'medium', 'low'].includes(transaction.paymentMethodConfidence)) {
-            transaction.paymentMethodConfidence = null;
-        }
+        transaction.dateConfidence = transaction.inferredFields?.dateInferred ? 'medium' : 'high';
+        transaction.timeConfidence = transaction.inferredFields?.timeInferred ? 'medium' : 'high';
+        transaction.paymentMethodConfidence = transaction.inferredFields?.paymentInferred ? 'medium' : 'high';
     }
 }
 
@@ -165,19 +210,13 @@ async function parseText(text, options = {}) {
     }
 
     const timezone = options.timezone || DEFAULT_TIMEZONE;
-    const localParts = new Intl.DateTimeFormat('en', {
+    const currentDate = options.currentDate || new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date());
+    const currentTime = options.currentTime || new Intl.DateTimeFormat('en-GB', {
         timeZone: timezone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
-        second: '2-digit',
         hourCycle: 'h23',
-    }).formatToParts(new Date());
-    const localValues = Object.fromEntries(localParts.map(({ type, value }) => [type, value]));
-    const currentDate = options.currentDate || `${localValues.year}-${localValues.month}-${localValues.day}`;
-    const currentTime = options.currentTime || `${localValues.hour}:${localValues.minute}:${localValues.second}`;
+    }).format(new Date());
     const prompt = buildPrompt(text, currentDate, { ...options, currentTime, timezone });
 
     let interaction;
@@ -217,10 +256,8 @@ async function parseText(text, options = {}) {
     if (Array.isArray(parsed?.transactions)) {
         parsed.transactions.forEach((transaction) => {
             if (!transaction || typeof transaction !== 'object') return;
-            transaction.categoryId = typeof transaction.categoryName === 'string'
-                ? transaction.categoryName
-                : null;
-            delete transaction.categoryName;
+            transaction.categoryId = typeof transaction.category === 'string' ? transaction.category : null;
+            transaction.name = typeof transaction.title === 'string' ? transaction.title : null;
         });
     }
 
@@ -252,27 +289,33 @@ async function parseText(text, options = {}) {
     }
 
     // Post-process: enforce that categoryId and paymentMethod come from provided lists
-    const { categories: suppliedCategories = [], paymentMethods = [] } = options;
+    const {
+        categories: suppliedCategories = [],
+        paymentMethods = [],
+        defaultPaymentMethod = 'upi',
+        recentCategoryPaymentMethods = {},
+    } = options;
     const categories = suppliedCategories.filter((category) => category?.isEnable === true);
 
     // Build lookup maps
     const catById = new Map(categories.map(c => [c.id, c]));
     const catByName = new Map(categories.map(c => [String(c.name).toLowerCase(), c]));
-    const pmByValue = new Map(paymentMethods.map(p => [p.value, p]));
-    const pmByLabel = new Map(paymentMethods.map(p => [String(p.label).toLowerCase(), p]));
 
-    // Helper to find Online Banking fallback in provided paymentMethods
-    const findOnlineBanking = () => {
-        for (const p of paymentMethods) {
-            if (!p) continue;
-            const label = String(p.label || '').toLowerCase();
-            const value = String(p.value || '').toLowerCase();
-            if (label === 'online banking' || value === 'online_banking' || (label.includes('online') && label.includes('bank'))) return p;
-        }
-        return null;
+    const resolvePaymentMethod = (value) => {
+        if (!value) return null;
+        const normalized = String(value).trim().toLowerCase();
+        const aliases = {
+            upi: ['upi', 'online banking', 'online_bank', 'online_banking', 'bank transfer', 'bank'],
+            cash: ['cash', 'note', 'notes'],
+            credit_card: ['card', 'credit card', 'cc', 'swiped'],
+        };
+        const method = paymentMethods.find((candidate) => (
+            candidate.value === value
+            || String(candidate.label).toLowerCase() === normalized
+            || (aliases[candidate.value] || []).includes(normalized)
+        ));
+        return method?.value || null;
     };
-
-    const onlineBanking = findOnlineBanking();
 
     // Normalize each transaction
     parsed.transactions = parsed.transactions.map((t) => {
@@ -289,7 +332,7 @@ async function parseText(text, options = {}) {
             }
         }
         if (!tx.categoryId) {
-            const expectedType = tx.type === 'income' ? 'income' : 'spend';
+            const expectedType = ['income', 'borrow'].includes(tx.type) ? 'income' : 'spend';
             const fallbackCategory = categories.find((category) => (
                 category
                 && category.id
@@ -306,42 +349,23 @@ async function parseText(text, options = {}) {
             tx.categoryConfidence = null;
         }
 
-        // paymentMethod: accept if it matches value or label; otherwise null
-        let pmResolved = null;
-        if (tx.paymentMethod) {
-            if (pmByValue.has(tx.paymentMethod)) pmResolved = pmByValue.get(tx.paymentMethod).value;
-            else if (pmByLabel.has(String(tx.paymentMethod).toLowerCase())) pmResolved = pmByLabel.get(String(tx.paymentMethod).toLowerCase()).value;
-            else pmResolved = null;
-        }
+        let pmResolved = resolvePaymentMethod(tx.paymentMethod);
+        const category = catById.get(tx.categoryId);
+        const categoryName = category?.name;
+        const categoryHabit = recentCategoryPaymentMethods[tx.categoryId]
+            || recentCategoryPaymentMethods[categoryName]
+            || recentCategoryPaymentMethods[String(categoryName || '').toLowerCase()];
 
-        // If no paymentMethod provided or could not resolve, consider Online Banking fallback
         if (!pmResolved) {
-            if (!tx.paymentMethod && onlineBanking) {
-                // use fallback with low confidence
-                tx.paymentMethod = onlineBanking.value;
-                tx.paymentMethodConfidence = 'low';
-            } else if (!tx.paymentMethod && !onlineBanking) {
-                tx.paymentMethod = null;
-                tx.paymentMethodConfidence = null;
-            } else {
-                // paymentMethod was provided by AI but didn't match known list
-                tx.paymentMethod = null;
-                // preserve any paymentMethodConfidence only if valid, else null
-                if (tx.paymentMethodConfidence && ['high', 'medium', 'low'].includes(tx.paymentMethodConfidence)) {
-                    // keep as-is (but paymentMethod is null)
-                } else {
-                    tx.paymentMethodConfidence = null;
-                }
-            }
+            pmResolved = resolvePaymentMethod(categoryHabit)
+                || resolvePaymentMethod(defaultPaymentMethod)
+                || resolvePaymentMethod('upi');
+            tx.inferredFields.paymentInferred = true;
         } else {
-            // Resolved to a known payment method value
-            tx.paymentMethod = pmResolved;
-            // Ensure confidence value is valid; if missing, keep null (model should provide it)
-            if (!(tx.paymentMethodConfidence && ['high', 'medium', 'low'].includes(tx.paymentMethodConfidence))) {
-                // leave as null — we don't infer high/medium automatically
-                tx.paymentMethodConfidence = null;
-            }
+            tx.paymentMethodConfidence = tx.inferredFields.paymentInferred ? 'medium' : 'high';
         }
+        tx.paymentMethod = pmResolved;
+        if (!tx.paymentMethodConfidence) tx.paymentMethodConfidence = pmResolved ? 'medium' : null;
 
         return tx;
     });
