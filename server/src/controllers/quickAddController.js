@@ -94,6 +94,19 @@ async function getQuickAddPreferences(uid) {
     return snapshot.exists ? snapshot.data() : {};
 }
 
+async function getResponsePreferences(uid) {
+    const snapshot = await db.collection('users')
+        .doc(uid)
+        .collection('settings')
+        .doc('responsePreferences')
+        .get();
+    const saved = snapshot.exists ? snapshot.data() : {};
+    return {
+        language: ['English', 'Hindi'].includes(saved.language) ? saved.language : 'English',
+        tone: ['professional', 'casual'].includes(saved.tone) ? saved.tone : 'professional',
+    };
+}
+
 function getCurrentDateTime(timezone, now = new Date()) {
     const resolvedTimezone = timezone || DEFAULT_TIMEZONE;
     const parts = new Intl.DateTimeFormat('en', {
@@ -225,11 +238,12 @@ const parse = async (req, res) => {
         const uid = req.uid; // set by auth middleware
 
         // Provide optional context to the AI — helps mapping but not required.
-        const [categories, paymentMethods, recentTransactions, preferences] = await Promise.all([
+        const [categories, paymentMethods, recentTransactions, preferences, responsePreferences] = await Promise.all([
             getUserCategories(uid),
             getPaymentMethods(),
             getRecentTransactions(uid),
             getQuickAddPreferences(uid),
+            getResponsePreferences(uid),
         ]);
         const categoryNamesById = new Map(categories.map((category) => [category.id, category.name]));
         const categoryNamesByName = new Map(
@@ -289,6 +303,8 @@ const parse = async (req, res) => {
             recentCategoryPaymentMethods: categoryPaymentHabits,
             transactionOverrides: sanitizeTransactionOverrides(transactionOverrides),
             overrides: sanitizeOverrides(overrides),
+            responseLanguage: responsePreferences.language,
+            responseTone: responsePreferences.tone,
             image: validatedImage,
         });
 

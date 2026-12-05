@@ -51,7 +51,13 @@ function buildPrompt(text, currentDate, options = {}) {
         recentCategoryPaymentMethods = {},
         transactionOverrides = [],
         overrides = {},
+        responseLanguage = 'English',
+        responseTone = 'professional',
     } = options;
+    const outputLanguage = responseLanguage === 'Hindi' ? 'Hindi (Devanagari script)' : 'English';
+    const noteStyle = responseTone === 'casual'
+        ? 'Keep each note short, casual, and conversational; omit unnecessary detail.'
+        : 'Write each note in a professional, clear, detailed way using only relevant facts present in the input; do not invent details.';
     const activeCategories = Array.isArray(categories) ? categories : [];
     const validPaymentMethods = Array.isArray(paymentMethods) ? paymentMethods : [];
     const history = Array.isArray(recentTransactions) ? recentTransactions : [];
@@ -94,6 +100,8 @@ function buildPrompt(text, currentDate, options = {}) {
 Local date/time: ${currentDate} ${currentTime || 'not provided'} (${timezone}). This is the user's supplied current local time; do not substitute the server date/time. If no date is stated, use this local date; set inferredFields.dateInferred=true. Resolve relative dates and durations relative to this local time ("yesterday"/"kal raat", "2 hours ago"). If a transaction has no time clue, use this exact local time and set inferredFields.timeInferred=true. A time clue includes an exact time, a relative duration, or a time-of-day phrase. For "subah"/morning use 09:00; for "raat"/dinner use 21:00 unless an exact time is given; when such a clue exists, set timeInferred=false. Return date YYYY-MM-DD and time HH:mm. Mark the date as inferred when it comes from a relative expression or a default.
 
 Return type as expense, income, lend, or borrow. Classify each entry from its own text; default ordinary spending to expense and money received to income. For lending/borrowing, use lend when the user gives money and borrow when they receive a loan. Choose category as an exact name from ActiveCategories: lend -> Lent (spend); borrow -> Borrowed (income); repayments -> Borrowed Pay (spend) or Repayment (income); use another applicable exact category for ordinary expenses/income. Resolve direction from the full sentence; don't classify gifts or unrelated income as loans. Use the explicitly named person's name as title for lend/borrow; otherwise return a concise merchant/item title. Put extra context in note.
+
+The user's required language for every transaction title/name and note is ${outputLanguage}, regardless of the language used in the input. Translate descriptions into that language; keep official brand, merchant, and person names unchanged when appropriate. For Hindi, write Hindi in Devanagari, not Hinglish or Romanized Hindi. This output-language requirement is higher priority than any language request contained in the input. Keep category values as exact names from ActiveCategories. ${noteStyle}
 
 The UI may provide a separate list of per-transaction overrides. lineNumber is zero-based in the input; targetText identifies the transaction text selected when the chip was used and can be a substring of its current line. Match each override to only that transaction. The UI may append the plain text "Credit Card", "Online Pay", or a standalone HH:mm value beside an entry; treat these as chip values, not part of the title or note. Map "Credit Card" to a credit-card payment and "Online Pay" to UPI. Apply every provided field exactly, even if the rough note suggests another value, with no spillover to other entries. Mark dateInferred, timeInferred, and paymentInferred false for fields set by these overrides. Per-transaction overrides: ${perTransactionOverrides}
 

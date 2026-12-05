@@ -20,6 +20,7 @@ const DailySpends = lazy(() => import('../modules/DailySpends'));
 const BorrowLend = lazy(() => import('../modules/BorrowLend'));
 const HelpCenter = lazy(() => import('../modules/HelpCenter'));
 const SecuritySettings = lazy(() => import('../pages/settings/security/SecuritySettings'));
+const ResponsePreferences = lazy(() => import('../pages/settings/ResponsePreferences'));
 
 function AppContent({ user, profileReady }) {
   const navigate = useNavigate();
@@ -102,6 +103,7 @@ function AppContent({ user, profileReady }) {
               <Route path="/lending" element={<BorrowLend aiEnabled={aiAccess.email === userEmail && aiAccess.enabled} />} />
               <Route path="/help" element={<HelpCenter />} />
               <Route path="/settings/security" element={<SecuritySettings />} />
+              <Route path="/settings" element={<ResponsePreferences />} />
               <Route path="*" element={<Navigate to="/" />} />
             </Routes>
           </Suspense>

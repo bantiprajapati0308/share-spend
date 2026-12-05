@@ -1,8 +1,39 @@
 const { db, FieldValue } = require('../../config/firebase');
-const { ok, fail } = require('../../utils/response');
+const { ok, fail, badRequest } = require('../../utils/response');
 
 const settingsDoc = (uid, key) => db.collection('users').doc(uid).collection('settings').doc(key);
 const DATE_ONLY_REGEX = /^(\d{4}-\d{2}-\d{2})/;
+const DEFAULT_RESPONSE_PREFERENCES = { language: 'English', tone: 'professional' };
+
+const getResponsePreferences = async (req, res) => {
+    try {
+        const snap = await settingsDoc(req.uid, 'responsePreferences').get();
+        const saved = snap.exists ? snap.data() : {};
+        ok(res, {
+            language: ['English', 'Hindi'].includes(saved.language) ? saved.language : DEFAULT_RESPONSE_PREFERENCES.language,
+            tone: ['professional', 'casual'].includes(saved.tone) ? saved.tone : DEFAULT_RESPONSE_PREFERENCES.tone,
+        });
+    } catch (e) {
+        fail(res, e.message);
+    }
+};
+
+const saveResponsePreferences = async (req, res) => {
+    try {
+        const { language, tone } = req.body || {};
+        if (!['English', 'Hindi'].includes(language) || !['professional', 'casual'].includes(tone)) {
+            return badRequest(res, 'Choose a supported response language and tone');
+        }
+
+        await settingsDoc(req.uid, 'responsePreferences').set(
+            { language, tone, updatedAt: FieldValue.serverTimestamp() },
+            { merge: true }
+        );
+        ok(res, { language, tone });
+    } catch (e) {
+        fail(res, e.message);
+    }
+};
 
 const toLocalDateString = (value) => {
     if (!value) return null;
@@ -67,4 +98,10 @@ const seedDefaultDateRangeForUser = async (uid) => {
     await ref.set({ startDate, endDate, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
 };
 
-module.exports = { getDateRange, saveDateRange, seedDefaultDateRangeForUser };
+module.exports = {
+    getDateRange,
+    saveDateRange,
+    getResponsePreferences,
+    saveResponsePreferences,
+    seedDefaultDateRangeForUser,
+};
