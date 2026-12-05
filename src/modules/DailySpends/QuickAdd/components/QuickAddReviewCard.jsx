@@ -11,6 +11,12 @@ const CONFIDENCE_WEIGHT = { high: 0, medium: 1, low: 2 };
 
 function QuickAddReviewCard({ transaction, index, categories, paymentMethods, onChange, onRemove }) {
     const category = categoryForId(categories, transaction.categoryId);
+    const transactionTypeLabel = ({
+        expense: 'Expense',
+        income: 'Income',
+        lend: 'Lend',
+        borrow: 'Borrow',
+    })[transaction.type] || 'Expense';
     const categoryName = String(category?.name || '').trim().toLowerCase();
     const personNameType = ['lent', 'repayment'].includes(categoryName)
         ? TRANSACTION_TYPES.GAVE
@@ -38,9 +44,7 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
         { field: 'note', label: 'Notes', value: transaction.note || '', ...noteState },
         { field: 'paymentMethod', label: 'Payment method', value: displayPaymentMethod(paymentMethods, transaction.paymentMethod), ...stateFor('paymentMethod') },
     ].filter((item) => item.status !== 'confirmed' && item.confidence !== 'high');
-    const categoryNeedsReview = summaryBadges.some((item) => item.field === 'category');
-    const paymentNeedsReview = summaryBadges.some((item) => item.field === 'paymentMethod');
-    const availableCategories = categories.filter((item) => item.isEnable && item.type === (transaction.type === 'income' ? 'income' : 'spend'));
+    const availableCategories = categories.filter((item) => item.isEnable && item.type === (['income', 'borrow'].includes(transaction.type) ? 'income' : 'spend'));
 
     useEffect(() => {
         if (!activeHint) return undefined;
@@ -83,7 +87,7 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
             {!isEditing && <>
             <div className={styles.reviewRowTop}>
                 <span className={styles.transactionNumber}>{index + 1}</span>
-                <div className={styles.reviewMainInfo}><span className={styles.reviewType}>{transaction.type === 'income' ? 'Income' : 'Expense'} draft</span></div>
+                <div className={styles.reviewMainInfo}><span className={styles.reviewType}>{transactionTypeLabel} draft</span></div>
                 <div className={styles.reviewActions}>
                     {summaryBadges.map((badge) => {
                         const explanation = badge.field === 'date' ? 'Date or time was inferred from your input. Please review it.' : getFieldExplanation(badge.field, badge.confidence);
@@ -115,13 +119,22 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
             <div className={styles.reviewValueGrid}>
                 {reviewFields.map((item) => <div className={styles.reviewValue} key={item.field}>
                     <span>{item.label}</span>
-                    {item.field === 'category' && categoryNeedsReview
-                        ? <div className={styles.reviewFieldControl}><select value={transaction.categoryId || ''} onChange={(event) => update({ categoryId: event.target.value || null, categoryConfidence: 'high', categoryStatus: 'confirmed' })}><option value="">Choose category</option>{availableCategories.map((option) => <option key={option.id} value={option.id}>{option.emoji} {option.name}</option>)}</select><button type="button" className={styles.reviewConfirmButton} disabled={!transaction.categoryId} onClick={() => confirmField('category')} aria-label="Accept suggested category" title="Accept suggested category"><CheckCircleFill size={16} /></button></div>
+                    {item.field === 'category'
+                        ? <select aria-label={`Category for transaction ${index + 1}`} value={transaction.categoryId || ''} onChange={(event) => {
+                            const selectedCategory = availableCategories.find((option) => option.id === event.target.value);
+                            update({
+                                categoryId: event.target.value || null,
+                                category: selectedCategory?.name || null,
+                                categoryConfidence: 'high',
+                                categoryStatus: 'confirmed',
+                            });
+                        }}><option value="">Choose category</option>{availableCategories.map((option) => <option key={option.id} value={option.id}>{option.emoji} {option.name}</option>)}</select>
                         : item.field === 'name' && personNameType
                             ? <PersonNameDropdown
                                 value={transaction.name || ''}
                                 onChange={(name) => update({
                                     name,
+                                    title: name,
                                     nameConfidence: 'high',
                                     nameStatus: 'confirmed',
                                 })}
@@ -129,10 +142,35 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
                                 placeholder="Select person"
                                 className={styles.personNameDropdown}
                             />
+                        : item.field === 'name'
+                            ? <input aria-label={`Title for transaction ${index + 1}`} value={transaction.name || ''} onChange={(event) => update({
+                                name: event.target.value,
+                                title: event.target.value,
+                                nameConfidence: 'high',
+                                nameStatus: 'confirmed',
+                            })} />
+                        : item.field === 'amount'
+                            ? <input aria-label={`Amount for transaction ${index + 1}`} type="number" min="0" step="0.01" value={transaction.amount ?? ''} onChange={(event) => update({
+                                amount: event.target.value === '' ? null : Number(event.target.value),
+                                amountConfidence: 'high',
+                                amountStatus: 'confirmed',
+                            })} />
+                        : item.field === 'date'
+                            ? <input aria-label={`Date and time for transaction ${index + 1}`} type="datetime-local" step="60" value={`${transaction.date || ''}T${(transaction.time || '12:00').slice(0, 5)}`} onChange={(event) => {
+                                const [date, time] = event.target.value.split('T');
+                                if (date && time) update({
+                                    date,
+                                    time,
+                                    dateConfidence: 'high',
+                                    dateStatus: 'confirmed',
+                                    timeConfidence: 'high',
+                                    timeStatus: 'confirmed',
+                                });
+                            }} />
                         : <strong>{item.value}</strong>}
                 </div>)}
             </div>
-            <div className={styles.reviewMetaLine}><span>Payment method:</span>{paymentNeedsReview ? <div className={styles.reviewFieldControl}><select className={styles.quickPaymentSelect} value={transaction.paymentMethod || ''} onChange={(event) => update({ paymentMethod: event.target.value || null, paymentMethodConfidence: 'high', paymentMethodStatus: 'confirmed' })}><option value="">Choose payment method</option>{paymentMethods.map((method) => <option key={method.value} value={method.value}>{method.label}</option>)}</select><button type="button" className={styles.reviewConfirmButton} disabled={!transaction.paymentMethod} onClick={() => confirmField('paymentMethod')} aria-label="Accept suggested payment method" title="Accept suggested payment method"><CheckCircleFill size={16} /></button></div> : <strong>{displayPaymentMethod(paymentMethods, transaction.paymentMethod)}</strong>}</div>
+            <div className={styles.reviewMetaLine}><label htmlFor={`payment-method-${index}`}>Payment method:</label><select id={`payment-method-${index}`} className={styles.quickPaymentSelect} value={transaction.paymentMethod || ''} onChange={(event) => update({ paymentMethod: event.target.value || null, paymentMethodConfidence: 'high', paymentMethodStatus: 'confirmed' })}><option value="">Choose payment method</option>{paymentMethods.map((method) => <option key={method.value} value={method.value}>{displayPaymentMethod(paymentMethods, method.value)}</option>)}</select></div>
             <div className={styles.noteField}>
                 <span>Notes</span>
                 <div className={styles.reviewFieldControl}>
@@ -161,7 +199,7 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
             </>}
 
             {isEditing && <div className={styles.inlineEditor}>
-                <div className={styles.editorToolbar}><span>Editing {transaction.type === 'income' ? 'income' : 'expense'}</span><button type="button" className={styles.iconButton} onClick={() => setIsEditing(false)} aria-label="Close editor"><X size={17} /></button></div>
+                <div className={styles.editorToolbar}><span>Editing {transactionTypeLabel.toLowerCase()}</span><button type="button" className={styles.iconButton} onClick={() => setIsEditing(false)} aria-label="Close editor"><X size={17} /></button></div>
                 <AddExpenseForm
                     inlineQuickAddEdit
                     isEditMode

@@ -19,4 +19,6 @@ export const categoryLimitsApi = {
 export const settingsApi = {
     getDateRange: () => apiClient.get('/api/settings/date-range'),
     saveDateRange: (startDate, endDate) => apiClient.put('/api/settings/date-range', { startDate, endDate }),
+    getResponsePreferences: () => apiClient.get('/api/settings/response-preferences'),
+    saveResponsePreferences: (preferences) => apiClient.put('/api/settings/response-preferences', preferences),
 };

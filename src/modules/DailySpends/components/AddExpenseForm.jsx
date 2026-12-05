@@ -67,7 +67,7 @@ function AddExpenseForm({
         initializedEditKeyRef.current = editKey;
 
         // AI returns "expense"; the shared form toggle uses "spend".
-        setTransactionType(editingTransaction.type === 'income' ? 'income' : 'spend');
+        setTransactionType(['income', 'borrow'].includes(editingTransaction.type) ? 'income' : 'spend');
         setExpenseName(editingTransaction.name || '');
         setAmount(editingTransaction.amount?.toString() || '');
         setCategory({

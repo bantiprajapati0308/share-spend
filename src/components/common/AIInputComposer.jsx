@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { ArrowUp, Image, MicFill, X } from 'react-bootstrap-icons';
+import { ArrowUp, Clipboard, Image, MicFill, X } from 'react-bootstrap-icons';
 import { toast } from 'react-toastify';
 import styles from './AIInputComposer.module.scss';
 
@@ -56,12 +56,13 @@ async function prepareImage(file) {
     };
 }
 
-function AIInputComposer({ value, onChange, onSubmit, placeholder, busy, disabled, resetKey }) {
+function AIInputComposer({ value, onChange, onSubmit, onPasteSms, textareaRef: suppliedTextareaRef, placeholder, busy, disabled, resetKey }) {
     const [image, setImage] = useState(null);
     const [preparingImage, setPreparingImage] = useState(false);
     const [showKeyboardMicHint, setShowKeyboardMicHint] = useState(false);
     const inputRef = useRef(null);
-    const textareaRef = useRef(null);
+    const internalTextareaRef = useRef(null);
+    const textareaRef = suppliedTextareaRef || internalTextareaRef;
     const keyboardMicHintTimerRef = useRef(null);
 
     useEffect(() => () => {
@@ -99,6 +100,24 @@ function AIInputComposer({ value, onChange, onSubmit, placeholder, busy, disable
         });
     };
 
+    const pasteSms = async () => {
+        try {
+            if (!navigator.clipboard?.readText) {
+                toast.error('Clipboard access is unavailable in this browser.');
+                return;
+            }
+            const text = await navigator.clipboard.readText();
+            if (!text.trim()) {
+                toast.info('There is no text in your clipboard.');
+                return;
+            }
+            onChange(text);
+            onPasteSms?.(text);
+        } catch (error) {
+            toast.error(error.message || 'Could not read the clipboard. Check browser permissions.');
+        }
+    };
+
     const handleKeyDown = (event) => {
         if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
@@ -126,6 +145,7 @@ function AIInputComposer({ value, onChange, onSubmit, placeholder, busy, disable
             <div className={styles.promptActions}>
                 <div className={styles.promptTools}>
                     <button type="button" className={styles.promptToolButton} disabled={disabled || busy || preparingImage} onClick={() => inputRef.current?.click()} title="Attach a receipt or payment screenshot" aria-label="Attach image"><Image size={17} /></button>
+                    {onPasteSms && <button type="button" className={styles.promptPasteButton} disabled={disabled || busy || preparingImage} onClick={pasteSms} title="Paste a bank or UPI SMS and analyze it" aria-label="Paste SMS"><Clipboard size={15} /> <span>Paste SMS</span></button>}
                     <button
                         type="button"
                         className={styles.promptToolButton}
@@ -157,6 +177,8 @@ AIInputComposer.propTypes = {
     value: PropTypes.string.isRequired,
     onChange: PropTypes.func.isRequired,
     onSubmit: PropTypes.func,
+    onPasteSms: PropTypes.func,
+    textareaRef: PropTypes.shape({ current: PropTypes.object }),
     placeholder: PropTypes.string,
     busy: PropTypes.bool,
     disabled: PropTypes.bool,
@@ -165,6 +187,8 @@ AIInputComposer.propTypes = {
 
 AIInputComposer.defaultProps = {
     onSubmit: null,
+    onPasteSms: null,
+    textareaRef: null,
     placeholder: 'Describe a transaction…',
     busy: false,
     disabled: false,
