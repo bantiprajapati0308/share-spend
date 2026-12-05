@@ -19,6 +19,8 @@ import FloatingActionButton from '../../components/common/FloatingActionButton';
 import AIUnlockCard from '../../components/common/AIUnlockCard';
 import { DailySpendTabsList } from '../../Util';
 import { formatLocalDate, getTransactionDateKey, parseLocalDate } from './utils/dateUtils';
+import YearlyReportBanner from './components/YearlyReportBanner';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 const AnalyticsTabContent = lazy(() => import('./components/AnalyticsTabContent'));
 const CategoryManager = lazy(() => import('./components/CategoryManager'));
@@ -34,11 +36,16 @@ function TabLoader() {
 }
 
 function DailySpends({ aiEnabled = false }) {
+    const location = useLocation();
+    const navigate = useNavigate();
     const [activeLandingTab, setActiveLandingTab] = useState('add-transaction');
     const [selectedType, setSelectedType] = useState('spend');
+    const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+    const [selectedCategoryName, setSelectedCategoryName] = useState('');
     const [startDate, setStartDate] = useState(null);
     const [endDate, setEndDate] = useState(null);
     const [dateRangeLoaded, setDateRangeLoaded] = useState(false);
+    const dateRangeLoadHandled = useRef(false);
 
     // Edit functionality state
     const [editingTransaction, setEditingTransaction] = useState(null);
@@ -63,20 +70,41 @@ function DailySpends({ aiEnabled = false }) {
     const { loadDateRange, saveDateRange } = useSelectedDateRange();
 
     const loadSavedDateRange = useCallback(async () => {
-        if (!bootstrapReady) return;
+        if (!bootstrapReady || dateRangeLoadHandled.current) return;
         try {
             const savedRange = await loadDateRange();
-            if (savedRange && savedRange.startDate && savedRange.endDate) {
+            const requestedYear = Number(location.state?.reportYear);
+            const requestedStartDate = location.state?.reportStartDate;
+            const requestedEndDate = location.state?.reportEndDate;
+            if (requestedStartDate && requestedEndDate) {
+                dateRangeLoadHandled.current = true;
+                setStartDate(parseLocalDate(requestedStartDate));
+                setEndDate(parseLocalDate(requestedEndDate));
+                setSelectedType(location.state?.selectedType === 'income' ? 'income' : 'spend');
+                setSelectedCategoryId(location.state?.categoryId || null);
+                setSelectedCategoryName(location.state?.categoryName || '');
+                navigate('/daily-expenses', { replace: true, state: null });
+            } else if (Number.isInteger(requestedYear) && requestedYear >= 1900 && requestedYear <= 9999) {
+                dateRangeLoadHandled.current = true;
+                setStartDate(new Date(requestedYear, 0, 1));
+                setEndDate(new Date(requestedYear, 11, 31));
+                setSelectedType(location.state?.selectedType === 'income' ? 'income' : 'spend');
+                setSelectedCategoryId(location.state?.categoryId || null);
+                setSelectedCategoryName(location.state?.categoryName || '');
+                navigate('/daily-expenses', { replace: true, state: null });
+            } else if (savedRange && savedRange.startDate && savedRange.endDate) {
                 // Convert string dates back to Date objects
                 setStartDate(parseLocalDate(savedRange.startDate));
                 setEndDate(parseLocalDate(savedRange.endDate));
             }
+            dateRangeLoadHandled.current = true;
             setDateRangeLoaded(true);
         } catch (err) {
             console.error('Error loading saved date range:', err);
+            dateRangeLoadHandled.current = true;
             setDateRangeLoaded(true);
         }
-    }, [bootstrapReady, loadDateRange]);
+    }, [bootstrapReady, loadDateRange, location.state, navigate]);
 
     // Load saved date range from database on mount
     useEffect(() => {
@@ -90,6 +118,8 @@ function DailySpends({ aiEnabled = false }) {
             // Update local state
             setStartDate(newRange.startDate);
             setEndDate(newRange.endDate);
+            setSelectedCategoryId(null);
+            setSelectedCategoryName('');
             toast.success('Date range saved successfully!');
         } catch (err) {
             console.error('Error saving date range:', err);
@@ -199,9 +229,12 @@ function DailySpends({ aiEnabled = false }) {
             const txDateStr = getTransactionDateKey(tx);
             const rangeStartStr = formatLocalDate(startDate);
             const rangeEndStr = formatLocalDate(endDate);
-            return txDateStr >= rangeStartStr && txDateStr <= rangeEndStr;
+            if (txDateStr < rangeStartStr || txDateStr > rangeEndStr) return false;
+            if (!selectedCategoryId) return true;
+            return String(tx.categoryId || tx.categoryName || tx.category || 'Other') === String(selectedCategoryId);
         });
     const sectionTitle = selectedType === 'spend' ? "Expenses" : "Income";
+    const displayedSectionTitle = selectedCategoryName ? `${sectionTitle} — ${selectedCategoryName}` : sectionTitle;
     // Keep the dashboard shell visible while profile setup and saved settings load.
     if (!dateRangeLoaded) {
         return (
@@ -228,6 +261,7 @@ function DailySpends({ aiEnabled = false }) {
                 <Row>
                     <Col lg={8} className="mx-auto">
                         <DailySpendsHeader />
+                        <YearlyReportBanner />
                         <div className={styles.dateRangePromptCard}>
                             <h3 className={styles.dateRangePromptTitle}>📅 Select Date Range</h3>
                             <p className={styles.dateRangePromptText}>
@@ -268,6 +302,7 @@ function DailySpends({ aiEnabled = false }) {
                 <Col lg={8} className="mx-auto">
                     {/* Header */}
                     <DailySpendsHeader />
+                    <YearlyReportBanner />
 
                     {/* Report Action Buttons */}
 
@@ -381,7 +416,7 @@ function DailySpends({ aiEnabled = false }) {
                             expenses={displayedTransactions}
                             onDelete={handleDeleteTransaction}
                             onEdit={handleEditTransaction}
-                            title={sectionTitle}
+                            title={displayedSectionTitle}
                         />
                     )}
                 </Col>

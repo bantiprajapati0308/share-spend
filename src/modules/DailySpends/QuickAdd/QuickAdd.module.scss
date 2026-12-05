@@ -57,6 +57,7 @@
 .confidenceButton { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border:none; border-radius:50%; padding:0; }
 .confidenceButtonmedium { background:$warning-100; color:$warning-700; }
 .confidenceButtonlow { background:$danger-100; color:$danger-700; }
+.confidenceConfirmButton { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; margin-left:.15rem; border:0; border-radius:50%; padding:0; color:$success-700; background:$success-100; &:hover { background:$success-200; } }
 .confidenceTooltipOpen .confidencePopover { display:block; }
 .iconButton, .trashButton { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border:1px solid $neutral-200; border-radius:$radius-lg; background:#fff; color:$text-secondary; }
 .trashButton { color:$danger-600; }

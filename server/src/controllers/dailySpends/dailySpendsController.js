@@ -15,6 +15,32 @@ const quickAddPreferencesDoc = (uid) => db.collection('users')
 /** Shared ID for the credit-card payment method and its companion income category. */
 const CREDIT_CARD_ID = 'credit_card';
 
+const getTransactionYears = async (req, res) => {
+    try {
+        const snapshot = await col(req.uid)
+            .select('date', 'isCreditCardCompanion')
+            .get();
+        const years = new Set();
+        snapshot.docs.forEach((doc) => {
+            const transaction = doc.data();
+            if (transaction.isCreditCardCompanion === true || !transaction.date) return;
+            const date = transaction.date;
+            const match = typeof date === 'string' ? date.match(/^(\d{4})-\d{2}-\d{2}/) : null;
+            if (match) {
+                years.add(Number(match[1]));
+                return;
+            }
+            const parsedDate = date instanceof Date ? date : typeof date.toDate === 'function' ? date.toDate() : null;
+            if (parsedDate instanceof Date && !Number.isNaN(parsedDate.getTime())) {
+                years.add(parsedDate.getFullYear());
+            }
+        });
+        ok(res, [...years].sort((a, b) => b - a));
+    } catch (e) {
+        fail(res, e.message);
+    }
+};
+
 /** Fetches the credit-card-spend income category from the user's own categories collection. */
 const getCreditCardCategory = async (uid) => {
     const snap = await catCol(uid).doc(CREDIT_CARD_ID).get();
@@ -329,4 +355,11 @@ const deleteTransaction = async (req, res) => {
     }
 };
 
-module.exports = { getTransactions, addTransaction, addTransactionsBulk, updateTransaction, deleteTransaction };
+module.exports = {
+    getTransactionYears,
+    getTransactions,
+    addTransaction,
+    addTransactionsBulk,
+    updateTransaction,
+    deleteTransaction,
+};

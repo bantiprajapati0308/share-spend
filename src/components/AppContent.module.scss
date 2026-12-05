@@ -4,4 +4,9 @@
     @media (min-width: 992px) {
         padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
     }
+
+    .appShellStandalone {
+        min-height: 100vh;
+        padding-bottom: 0;
+    }
 }
