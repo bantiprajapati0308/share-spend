@@ -21,8 +21,8 @@ import {
   getReportPeriodLabel,
   formatYearlyCurrency,
 } from './yearlyReportUtils';
-import ExpenseCategoryBreakdown from './components/ExpenseCategoryBreakdown';
-import IncomeCategoryBreakdown from './components/IncomeCategoryBreakdown';
+import CategoryBreakdown from './components/CategoryBreakdown';
+import CategoryDetailsModal from './components/CategoryDetailsModal';
 import MonthlyCashflowChart from './components/MonthlyCashflowChart';
 import PeriodSummary from './components/PeriodSummary';
 import ReportRangeSelector from './components/ReportRangeSelector';
@@ -38,6 +38,11 @@ const loadPeriodTransactions = async (dateRange, periodLabel) => {
 
 const csvCell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
 
+const getTransactionCategoryId = (transaction) => {
+  const categoryName = String(transaction.categoryName || transaction.category || 'Other').trim() || 'Other';
+  return String(transaction.categoryId || categoryName);
+};
+
 function YearlyMasterReport() {
   const navigate = useNavigate();
   const currentYear = new Date().getFullYear();
@@ -49,11 +54,13 @@ function YearlyMasterReport() {
   const [endYear, setEndYear] = useState(currentYear);
   const [endMonth, setEndMonth] = useState(11);
   const [report, setReport] = useState(null);
+  const [reportTransactions, setReportTransactions] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [selectedCategoryType, setSelectedCategoryType] = useState('spend');
   const [previousPeriodReport, setPreviousPeriodReport] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
-  const [chartMode, setChartMode] = useState('expense');
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [showExportModal, setShowExportModal] = useState(false);
 
@@ -111,6 +118,9 @@ function YearlyMasterReport() {
     setIsLoading(true);
     setError('');
     setReport(null);
+    setReportTransactions([]);
+    setSelectedCategory(null);
+    setSelectedCategoryType('spend');
     setPreviousPeriodReport(null);
     setSelectedMonth(null);
 
@@ -123,6 +133,7 @@ function YearlyMasterReport() {
     ]).then(([transactions, previousTransactions]) => {
       if (cancelled) return;
       setReport(buildYearlyReportData(transactions, reportDateRange.startDate, reportDateRange.endDate));
+      setReportTransactions(transactions);
       if (hasPreviousYear) {
         setPreviousPeriodReport(buildYearlyReportData(
           previousTransactions,
@@ -154,13 +165,6 @@ function YearlyMasterReport() {
     yearsLoaded,
   ]);
 
-  const maxChartValue = useMemo(() => {
-    if (!report) return 1;
-    return Math.max(1, ...report.monthly.map((month) => (
-      chartMode === 'expense' ? month.expense : Math.max(month.income, month.expense)
-    )));
-  }, [chartMode, report]);
-
   const topCategory = report?.categories[0] || null;
   const previousExpense = previousPeriodReport?.expenseTotal;
   const expenseChange = previousExpense > 0
@@ -169,17 +173,24 @@ function YearlyMasterReport() {
 
   const handleBack = () => navigate('/daily-expenses');
 
-  const openCategoryTransactions = (category) => {
-    navigate('/daily-expenses', {
-      state: {
-        reportStartDate: reportDateRange.startDate,
-        reportEndDate: reportDateRange.endDate,
-        categoryId: category.id,
-        categoryName: category.name,
-        selectedType: 'spend',
-      },
-    });
+  const openCategoryTransactions = (category, type) => {
+    setSelectedCategory(category);
+    setSelectedCategoryType(type);
   };
+
+  const selectedCategoryTransactions = useMemo(() => {
+    if (!selectedCategory) return [];
+    return reportTransactions.filter((transaction) => {
+      if (transaction?.isCreditCardCompanion === true || transaction?.type !== selectedCategoryType) return false;
+      const amount = Number(transaction?.amount);
+      const transactionDate = String(transaction?.date || '').slice(0, 10);
+      return Number.isFinite(amount)
+        && amount > 0
+        && transactionDate >= reportDateRange.startDate
+        && transactionDate <= reportDateRange.endDate
+        && getTransactionCategoryId(transaction) === selectedCategory.id;
+    });
+  }, [reportDateRange.endDate, reportDateRange.startDate, reportTransactions, selectedCategory, selectedCategoryType]);
 
   const openAddForPeriod = () => {
     navigate('/daily-expenses', {
@@ -313,29 +324,31 @@ function YearlyMasterReport() {
             <MonthlyCashflowChart
               report={report}
               periodLabel={periodLabel}
-              chartMode={chartMode}
-              setChartMode={setChartMode}
               selectedMonth={selectedMonth}
               setSelectedMonth={setSelectedMonth}
-              maxChartValue={maxChartValue}
               topCategoryName={topCategory?.name || 'None'}
-              formatCurrency={formatYearlyCurrency}
-            />
-
-            <IncomeCategoryBreakdown
-              categories={report.incomeCategories}
-              periodLabel={periodLabel}
               formatCurrency={formatYearlyCurrency}
               formatCompactCurrency={formatCompactYearlyCurrency}
             />
 
-            <ExpenseCategoryBreakdown
+            <CategoryBreakdown
+              categories={report.incomeCategories}
+              periodLabel={periodLabel}
+              reportMonthCount={reportMonthCount}
+              onOpenCategoryTransactions={openCategoryTransactions}
+              formatCurrency={formatYearlyCurrency}
+              formatCompactCurrency={formatCompactYearlyCurrency}
+              type="income"
+            />
+
+            <CategoryBreakdown
               categories={report.categories}
               periodLabel={periodLabel}
               reportMonthCount={reportMonthCount}
               onOpenCategoryTransactions={openCategoryTransactions}
               formatCurrency={formatYearlyCurrency}
               formatCompactCurrency={formatCompactYearlyCurrency}
+              type="spend"
             />
           </>
         )}
@@ -365,6 +378,15 @@ function YearlyMasterReport() {
           </div>
         </Modal.Body>
       </Modal>
+
+      <CategoryDetailsModal
+        show={Boolean(selectedCategory)}
+        onHide={() => setSelectedCategory(null)}
+        categoryName={selectedCategory?.name || ''}
+        transactions={selectedCategoryTransactions}
+        periodLabel={periodLabel}
+        isIncome={selectedCategoryType === 'income'}
+      />
     </main>
   );
 }

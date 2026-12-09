@@ -550,15 +550,29 @@
     font-size: 1.05rem;
     font-weight: 850;
   }
+}
 
-  p {
-    margin: 0.2rem 0 0;
-    color: #64748b;
-    font-size: 0.68rem;
+.categorySectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.categoryInfoButton {
+  padding: 0.15rem;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  color: #64748b;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: #4f46e5;
   }
 }
 
-.categoryTypeToggle,
 .categoryFilters {
   padding: 0.2rem;
   border-radius: 0.7rem;
@@ -579,7 +593,6 @@
   }
 }
 
-.categoryTypeActive,
 .filterActive {
   color: #4338ca !important;
   background: #fff !important;
@@ -966,9 +979,6 @@
     grid-template-columns: 1fr;
   }
 
-  .categoryTypeToggle {
-    justify-self: start;
-  }
 }
 
 @media (max-width: 520px) {
@@ -1001,7 +1011,7 @@
 
   .metricsGrid,
   .highlightsGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
   }
 
   .drawerTransactions {

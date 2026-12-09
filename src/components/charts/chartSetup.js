@@ -3,6 +3,8 @@ import {
     Chart as ChartJS,
     CategoryScale,
     LinearScale,
+    BarController,
+    LineController,
     BarElement,
     LineElement,
     PointElement,
@@ -17,6 +19,8 @@ import {
 ChartJS.register(
     CategoryScale,
     LinearScale,
+    BarController,
+    LineController,
     BarElement,
     LineElement,
     PointElement,

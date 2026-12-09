@@ -1,4 +1,3 @@
-import React from 'react';
 import { Modal, Badge } from 'react-bootstrap';
 import PropTypes from 'prop-types';
 import styles from '../styles/ReportModal.module.scss';
@@ -12,13 +11,14 @@ function CategoryDetailsModal({
     onHide,
     categoryName,
     transactions,
-    currencySymbol = '₹'
+    currencySymbol = '₹',
+    periodLabel = 'All Time',
+    isIncome = false,
 }) {
-    if (!transactions || transactions.length === 0) {
-        return null;
-    }
+    const transactionList = Array.isArray(transactions) ? transactions : [];
+    const amountColorClass = isIncome ? 'text-success' : 'text-danger';
     // Calculate statistics for the category
-    const totalAmount = transactions.reduce((sum, tx) => sum + (parseFloat(tx.amount) || 0), 0);
+    const totalAmount = transactionList.reduce((sum, tx) => sum + (parseFloat(tx.amount) || 0), 0);
 
     // Format currency consistently
     const formatCurrency = (amount) => {
@@ -40,7 +40,7 @@ function CategoryDetailsModal({
     };
 
     // Sort transactions by date (most recent first)
-    const sortedTransactions = [...transactions].sort((a, b) => {
+    const sortedTransactions = [...transactionList].sort((a, b) => {
         const dateA = new Date(a.date || a.createdAt);
         const dateB = new Date(b.date || b.createdAt);
         return dateB - dateA;
@@ -56,7 +56,7 @@ function CategoryDetailsModal({
                             <div className={styles.categoryIcon}>
                                 <div className="outline rounded-circle p-2 text-white d-flex align-items-center justify-content-center" style={{ width: '45px', height: '45px' }}>
                                     <span style={{ fontSize: '18px' }}>
-                                        {transactions[0].categoryIcon}
+                                        {transactionList[0]?.categoryIcon}
                                     </span>
                                 </div>
                             </div>
@@ -64,7 +64,7 @@ function CategoryDetailsModal({
                                 <div className="d-flex align-items-center gap-2">
                                     <h6 className="mb-0 fw-semibold text-dark">{categoryName}</h6>
                                     <Badge bg="primary" className="rounded-pill">
-                                        {transactions.length}
+                                        {transactionList.length}
                                     </Badge>
                                 </div>
                             </div>
@@ -78,14 +78,16 @@ function CategoryDetailsModal({
             <div className="px-3 pb-2">
                 <div className="d-flex align-items-center justify-content-between">
                     <h6 className="mb-0 fw-semibold text-dark">Transactions</h6>
-                    <small className="text-muted">All Time</small>
+                    <small className="text-muted">{periodLabel}</small>
                 </div>
             </div>
 
             {/* Transaction List - Mobile Banking Style */}
             <Modal.Body className={`${styles.modalBody} p-0`}>
                 <div className={styles.transactionsList}>
-                    {sortedTransactions.map((transaction, idx) => {
+                    {sortedTransactions.length === 0 ? (
+                        <p className="text-center text-muted py-4 mb-0">No transactions found for this category.</p>
+                    ) : sortedTransactions.map((transaction, idx) => {
                         const dateInfo = formatDate(transaction.date || transaction.createdAt);
                         const amount = parseFloat(transaction.amount) || 0;
                         const isToday = new Date(transaction.date || transaction.createdAt).toDateString() === new Date().toDateString();
@@ -126,7 +128,7 @@ function CategoryDetailsModal({
 
                                     {/* Amount */}
                                     <div className="text-end ms-3">
-                                        <div className="fw-bold text-danger" style={{ fontSize: '16px', fontWeight: '700' }}>
+                                        <div className={`fw-bold ${amountColorClass}`} style={{ fontSize: '16px', fontWeight: '700' }}>
                                             {formatCurrency(amount)}
                                         </div>
                                     </div>
@@ -138,7 +140,7 @@ function CategoryDetailsModal({
             </Modal.Body>
             <Modal.Footer className="border-top pt-2 justify-content-between">
                 <h3 className="d-block text-muted mb-1 ms-4">Total:</h3>
-                <div className="h5 fw-bold text-danger mb-0" style={{ fontSize: '18px' }}>
+                <div className={`h5 fw-bold ${amountColorClass} mb-0`} style={{ fontSize: '18px' }}>
                     {formatCurrency(totalAmount)}
                 </div>
             </Modal.Footer>
@@ -161,7 +163,9 @@ CategoryDetailsModal.propTypes = {
         remarks: PropTypes.string,
         category: PropTypes.string
     })).isRequired,
-    currencySymbol: PropTypes.string
+    currencySymbol: PropTypes.string,
+    periodLabel: PropTypes.string,
+    isIncome: PropTypes.bool
 };
 
 CategoryDetailsModal.defaultProps = {
