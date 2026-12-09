@@ -41,7 +41,9 @@ function IncomeCategoryBreakdown({ categories, periodLabel, formatCurrency, form
                 {categories.map((category) => (
                   <div className={styles.incomeCategoryRow} key={category.id}>
                     <span className={styles.incomeCategoryName}>
-                      <span className={styles.incomeCategoryIcon}><ArrowDownLeft size={15} /></span>
+                      <span className={styles.incomeCategoryIcon}>
+                        {category.categoryIcon || <ArrowDownLeft size={15} />}
+                      </span>
                       <span>{category.name}<small>{category.count} transaction{category.count === 1 ? '' : 's'}</small></span>
                     </span>
                     <strong>{formatCurrency(category.amount)}</strong>
@@ -62,6 +64,7 @@ IncomeCategoryBreakdown.propTypes = {
   categories: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
+    categoryIcon: PropTypes.string,
     amount: PropTypes.number.isRequired,
     count: PropTypes.number.isRequired,
   })).isRequired,

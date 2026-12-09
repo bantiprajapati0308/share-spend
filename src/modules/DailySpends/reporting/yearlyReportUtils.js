@@ -122,9 +122,18 @@ export const buildYearlyReportData = (transactions = [], startDate, endDate) => 
             month.income += amount;
             if (categoryLower.includes('borrowed') && !categoryLower.includes('pay')) borrowedTotal += amount;
             if (!incomeCategories.has(categoryId)) {
-                incomeCategories.set(categoryId, { id: categoryId, name: categoryName, amount: 0, count: 0 });
+                incomeCategories.set(categoryId, {
+                    id: categoryId,
+                    name: categoryName,
+                    categoryIcon: transaction.categoryIcon || '',
+                    amount: 0,
+                    count: 0,
+                });
             }
             const incomeCategory = incomeCategories.get(categoryId);
+            if (!incomeCategory.categoryIcon && transaction.categoryIcon) {
+                incomeCategory.categoryIcon = transaction.categoryIcon;
+            }
             incomeCategory.amount += amount;
             incomeCategory.count += 1;
             return;
@@ -146,6 +155,7 @@ export const buildYearlyReportData = (transactions = [], startDate, endDate) => 
             categories.set(categoryId, {
                 id: categoryId,
                 name: categoryName,
+                categoryIcon: transaction.categoryIcon || '',
                 amount: 0,
                 count: 0,
                 topTransactions: [],
@@ -153,6 +163,9 @@ export const buildYearlyReportData = (transactions = [], startDate, endDate) => 
             });
         }
         const category = categories.get(categoryId);
+        if (!category.categoryIcon && transaction.categoryIcon) {
+            category.categoryIcon = transaction.categoryIcon;
+        }
         category.amount += amount;
         category.count += 1;
         category.monthlyAmounts[monthIndex] += amount;

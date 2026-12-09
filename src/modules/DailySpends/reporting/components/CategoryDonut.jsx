@@ -42,7 +42,11 @@ function CategoryDonut({ categories, total, totalLabel, ariaLabel, formatAmount,
         {categories.slice(0, 4).map((category, index) => {
           const item = (
             <>
-              <span><i style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }} />{category.name}</span>
+              <span>
+                <i style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }} />
+                {category.categoryIcon && <span className={styles.donutCategoryIcon}>{category.categoryIcon}</span>}
+                {category.name}
+              </span>
               <strong>{Math.round((category.amount / (total || 1)) * 100)}%</strong>
             </>
           );
@@ -63,6 +67,7 @@ CategoryDonut.propTypes = {
   categories: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
+    categoryIcon: PropTypes.string,
     amount: PropTypes.number.isRequired,
   })).isRequired,
   total: PropTypes.number.isRequired,

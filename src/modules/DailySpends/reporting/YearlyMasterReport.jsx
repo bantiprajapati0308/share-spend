@@ -234,29 +234,6 @@ function YearlyMasterReport() {
 
   return (
     <main className={styles.reportPage}>
-      <header className={styles.reportHeader}>
-        <div className={styles.headerTitleGroup}>
-          <button type="button" className={styles.backButton} onClick={handleBack} aria-label="Back to Daily Spends">
-            <ArrowLeft size={17} />
-          </button>
-          <div className={styles.headerTitleCopy}>
-            <h1>Yearly Master Report</h1>
-            <p>{periodLabel}</p>
-          </div>
-        </div>
-        <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.shareButton}
-            onClick={() => setShowExportModal(true)}
-            disabled={!report || isLoading || report.transactionCount === 0}
-            title="Share or export report"
-            aria-label="Share or export report"
-          >
-            <Share size={16} />
-          </button>
-        </div>
-      </header>
 
       <div className={styles.reportBody}>
         <ReportRangeSelector
