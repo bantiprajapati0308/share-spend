@@ -15,6 +15,7 @@ const CATEGORY_GROUPS = [
     { id: 'grocery', name: 'Grocery', type: 'spend' },
     { id: 'salary', name: 'Salary', type: 'income' },
     { id: 'bonus', name: 'Bonus', type: 'income' },
+    { id: 'borrowed', name: 'Borrowed', type: 'income' },
     { id: 'repayment', name: 'Repayment', type: 'income' },
 ];
 

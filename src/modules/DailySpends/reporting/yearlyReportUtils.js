@@ -1,4 +1,4 @@
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const REPORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const formatDate = (year, month, day) => (
     `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
@@ -27,7 +27,7 @@ export const getReportMonthCount = (startYear, startMonth, endYear, endMonth) =>
     (Number(endYear) - Number(startYear)) * 12 + Number(endMonth) - Number(startMonth) + 1
 );
 
-const formatMonthYear = (year, month) => `${MONTHS[Number(month)]} ${year}`;
+const formatMonthYear = (year, month) => `${REPORT_MONTHS[Number(month)]} ${year}`;
 
 export const getReportPeriodLabel = (startYear, startMonth, endYear, endMonth) => (
     `${formatMonthYear(startYear, startMonth)} – ${formatMonthYear(endYear, endMonth)}`
@@ -82,7 +82,7 @@ export const buildYearlyReportData = (transactions = [], startDate, endDate) => 
         const year = Math.floor(monthIndex / 12);
         const month = monthIndex % 12;
         return {
-            name: MONTHS[month],
+            name: REPORT_MONTHS[month],
             year,
             income: 0,
             expense: 0,

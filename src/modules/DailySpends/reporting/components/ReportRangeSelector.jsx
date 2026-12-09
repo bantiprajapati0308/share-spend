@@ -1,8 +1,29 @@
 import PropTypes from 'prop-types';
-import { Form } from 'react-bootstrap';
+import Select from 'react-select';
+import { REPORT_MONTHS } from '../yearlyReportUtils';
 import styles from '../../styles/YearlyReport.module.scss';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const selectStyles = {
+  control: (base) => ({
+    ...base,
+    minHeight: '2.25rem',
+    borderColor: '#cbd5e1',
+    borderRadius: '0.65rem',
+    boxShadow: 'none',
+    '&:hover': { borderColor: '#4f46e5' },
+  }),
+  valueContainer: (base) => ({ ...base, padding: '0 0.55rem' }),
+  indicatorsContainer: (base) => ({ ...base, minHeight: '2.25rem' }),
+  menu: (base) => ({ ...base, zIndex: 30, marginTop: '0.25rem' }),
+  menuList: (base) => ({ ...base, maxHeight: '240px', overflowY: 'auto' }),
+  option: (base, state) => ({
+    ...base,
+    padding: '0.55rem 0.75rem',
+    color: state.isSelected ? '#fff' : '#334155',
+    backgroundColor: state.isSelected ? '#4f46e5' : state.isFocused ? '#eef2ff' : '#fff',
+    ':active': { backgroundColor: '#e0e7ff' },
+  }),
+};
 
 function ReportRangeSelector({
   years,
@@ -15,67 +36,54 @@ function ReportRangeSelector({
   onEndYearChange,
   onEndMonthChange,
 }) {
-  const startYearOptions = years.filter((year) => (
-    year < endYear || (year === endYear && startMonth <= endMonth)
-  ));
-  const endYearOptions = years.filter((year) => (
-    year > startYear || (year === startYear && endMonth >= startMonth)
-  ));
-  const startMonthOptions = MONTHS.map((name, month) => ({ name, month }))
-    .filter(({ month }) => startYear < endYear || month <= endMonth);
-  const endMonthOptions = MONTHS.map((name, month) => ({ name, month }))
-    .filter(({ month }) => startYear < endYear || month >= startMonth);
+  const startPeriod = startYear * 12 + startMonth;
+  const endPeriod = endYear * 12 + endMonth;
+  const periods = years.flatMap((year) => REPORT_MONTHS.map((name, month) => ({
+    value: year * 12 + month,
+    label: `${name} ${year}`,
+  }))).sort((a, b) => b.value - a.value);
+  const startPeriodOptions = periods.filter(({ value }) => value <= endPeriod);
+  const endPeriodOptions = periods.filter(({ value }) => value >= startPeriod);
 
   return (
     <section className={styles.rangeSelector} aria-label="Choose report date range">
       <div className={styles.rangeGroup}>
-        <label htmlFor="report-start-month">From</label>
-        <div className={styles.rangeInputs}>
-          <Form.Select
-            id="report-start-month"
-            className={styles.rangeSelect}
-            value={startMonth}
-            onChange={(event) => onStartMonthChange(Number(event.target.value))}
-            aria-label="Start month"
-          >
-            {startMonthOptions.map(({ name, month }) => (
-              <option value={month} key={name}>{name}</option>
-            ))}
-          </Form.Select>
-          <Form.Select
-            className={styles.rangeSelect}
-            value={startYear}
-            onChange={(event) => onStartYearChange(Number(event.target.value))}
-            aria-label="Start year"
-          >
-            {startYearOptions.map((year) => <option value={year} key={year}>{year}</option>)}
-          </Form.Select>
-        </div>
+        <label htmlFor="report-start-period">From</label>
+        <Select
+          inputId="report-start-period"
+          aria-label="Start month and year"
+          className={styles.rangeSelect}
+          styles={selectStyles}
+          options={startPeriodOptions}
+          value={startPeriodOptions.find(({ value }) => value === startPeriod)}
+          onChange={(selected) => {
+            const period = selected.value;
+            onStartYearChange(Math.floor(period / 12));
+            onStartMonthChange(period % 12);
+          }}
+          isSearchable={false}
+          maxMenuHeight={240}
+          menuPlacement="auto"
+        />
       </div>
-      <span className={styles.rangeSeparator}>to</span>
       <div className={styles.rangeGroup}>
-        <label htmlFor="report-end-month">To</label>
-        <div className={styles.rangeInputs}>
-          <Form.Select
-            id="report-end-month"
-            className={styles.rangeSelect}
-            value={endMonth}
-            onChange={(event) => onEndMonthChange(Number(event.target.value))}
-            aria-label="End month"
-          >
-            {endMonthOptions.map(({ name, month }) => (
-              <option value={month} key={name}>{name}</option>
-            ))}
-          </Form.Select>
-          <Form.Select
-            className={styles.rangeSelect}
-            value={endYear}
-            onChange={(event) => onEndYearChange(Number(event.target.value))}
-            aria-label="End year"
-          >
-            {endYearOptions.map((year) => <option value={year} key={year}>{year}</option>)}
-          </Form.Select>
-        </div>
+        <label htmlFor="report-end-period">To</label>
+        <Select
+          inputId="report-end-period"
+          aria-label="End month and year"
+          className={styles.rangeSelect}
+          styles={selectStyles}
+          options={endPeriodOptions}
+          value={endPeriodOptions.find(({ value }) => value === endPeriod)}
+          onChange={(selected) => {
+            const period = selected.value;
+            onEndYearChange(Math.floor(period / 12));
+            onEndMonthChange(period % 12);
+          }}
+          isSearchable={false}
+          maxMenuHeight={240}
+          menuPlacement="auto"
+        />
       </div>
     </section>
   );

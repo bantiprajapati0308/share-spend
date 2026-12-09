@@ -19,7 +19,6 @@ import FloatingActionButton from '../../components/common/FloatingActionButton';
 import AIUnlockCard from '../../components/common/AIUnlockCard';
 import { DailySpendTabsList } from '../../Util';
 import { formatLocalDate, getTransactionDateKey, parseLocalDate } from './utils/dateUtils';
-import YearlyReportBanner from './components/YearlyReportBanner';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 const AnalyticsTabContent = lazy(() => import('./components/AnalyticsTabContent'));
@@ -261,7 +260,6 @@ function DailySpends({ aiEnabled = false }) {
                 <Row>
                     <Col lg={8} className="mx-auto">
                         <DailySpendsHeader />
-                        <YearlyReportBanner />
                         <div className={styles.dateRangePromptCard}>
                             <h3 className={styles.dateRangePromptTitle}>📅 Select Date Range</h3>
                             <p className={styles.dateRangePromptText}>
@@ -302,8 +300,6 @@ function DailySpends({ aiEnabled = false }) {
                 <Col lg={8} className="mx-auto">
                     {/* Header */}
                     <DailySpendsHeader />
-                    <YearlyReportBanner />
-
                     {/* Report Action Buttons */}
 
                     {/* Date Range Accordion */}
