@@ -1,9 +1,16 @@
 import { useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, ChevronRight } from 'react-bootstrap-icons';
+import { ArrowDownRight, ArrowUpRight, ChevronRight, InfoCircle } from 'react-bootstrap-icons';
 import PropTypes from 'prop-types';
+import { OverlayTrigger, Tooltip } from 'react-bootstrap';
 import { formatYearlyCurrency } from '../../yearlyReportUtils';
+import TransactionTypeSelector from '../../../components/common/TransactionTypeSelector';
 import styles from '../../MonthlyComparison.module.scss';
 import { categoryChangePropType } from './propTypes';
+
+const CATEGORY_TYPE_OPTIONS = [
+  { value: 'spend', label: 'Expenses' },
+  { value: 'income', label: 'Income' },
+];
 
 const filters = [
   { value: 'all', label: 'All categories' },
@@ -35,26 +42,32 @@ function CategoryComparisonSection({
     <section className={styles.categorySection} aria-labelledby="category-comparison-heading">
       <div className={styles.categoryHeader}>
         <div>
-          <span className={styles.sectionEyebrow}>CATEGORY SEGREGATION</span>
-          <h2 id="category-comparison-heading">Where your money moved</h2>
-          <p>Compare category totals, then open a category for transaction details.</p>
+          <div className={styles.categorySectionTitle}>
+            <h2 id="category-comparison-heading">Category Segregation</h2>
+            <OverlayTrigger
+              placement="top"
+              trigger={['hover', 'focus', 'click']}
+              overlay={(
+                <Tooltip id="monthly-category-segregation-tooltip">
+                  Compare expense or income totals by category across the selected months. Select a category to view its transactions.
+                </Tooltip>
+              )}
+            >
+              <button
+                type="button"
+                className={styles.categoryInfoButton}
+                aria-label="About category segregation"
+              >
+                <InfoCircle size={15} />
+              </button>
+            </OverlayTrigger>
+          </div>
         </div>
-        <div className={styles.categoryTypeToggle} role="group" aria-label="Category type">
-          <button
-            type="button"
-            className={categoryType === 'spend' ? styles.categoryTypeActive : ''}
-            onClick={() => onCategoryTypeChange('spend')}
-          >
-            Expenses
-          </button>
-          <button
-            type="button"
-            className={categoryType === 'income' ? styles.categoryTypeActive : ''}
-            onClick={() => onCategoryTypeChange('income')}
-          >
-            Income
-          </button>
-        </div>
+        <TransactionTypeSelector
+          value={categoryType}
+          onChange={onCategoryTypeChange}
+          options={CATEGORY_TYPE_OPTIONS}
+        />
       </div>
 
       {categoryType === 'spend' && (

@@ -67,6 +67,17 @@ const getCategoryName = (transaction) => (
     String(transaction.categoryName || transaction.category || 'Other').trim() || 'Other'
 );
 
+const createTopTransaction = (transaction, categoryId, categoryName, date, categoryCount) => ({
+    id: String(transaction.id || `${categoryId}-${date.year}-${date.month}-${date.day}-${categoryCount}`),
+    name: transaction.name || categoryName,
+    amount: Number(transaction.amount),
+    date: new Date(date.year, date.month, date.day).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+    }),
+    paymentMethod: getPaymentMethodLabel(transaction),
+});
+
 export const buildYearlyReportData = (transactions = [], startDate, endDate) => {
     const start = getDateParts(startDate);
     const end = getDateParts(endDate);
@@ -128,6 +139,7 @@ export const buildYearlyReportData = (transactions = [], startDate, endDate) => 
                     categoryIcon: transaction.categoryIcon || '',
                     amount: 0,
                     count: 0,
+                    topTransactions: [],
                 });
             }
             const incomeCategory = incomeCategories.get(categoryId);
@@ -136,6 +148,9 @@ export const buildYearlyReportData = (transactions = [], startDate, endDate) => 
             }
             incomeCategory.amount += amount;
             incomeCategory.count += 1;
+            incomeCategory.topTransactions.push(
+                createTopTransaction(transaction, categoryId, categoryName, date, incomeCategory.count)
+            );
             return;
         }
 
@@ -169,16 +184,9 @@ export const buildYearlyReportData = (transactions = [], startDate, endDate) => 
         category.amount += amount;
         category.count += 1;
         category.monthlyAmounts[monthIndex] += amount;
-        category.topTransactions.push({
-            id: transaction.id || `${categoryId}-${date.year}-${date.month}-${date.day}-${category.count}`,
-            name: transaction.name || categoryName,
-            amount,
-            date: new Date(date.year, date.month, date.day).toLocaleDateString('en-IN', {
-                day: 'numeric',
-                month: 'short',
-            }),
-            paymentMethod: getPaymentMethodLabel(transaction),
-        });
+        category.topTransactions.push(
+            createTopTransaction(transaction, categoryId, categoryName, date, category.count)
+        );
         month.categories[categoryId] = (month.categories[categoryId] || 0) + amount;
     });
 
@@ -208,7 +216,12 @@ export const buildYearlyReportData = (transactions = [], startDate, endDate) => 
             };
         }),
         categories: categoryList,
-        incomeCategories: [...incomeCategories.values()].sort((a, b) => b.amount - a.amount),
+        incomeCategories: [...incomeCategories.values()]
+            .map((category) => ({
+                ...category,
+                topTransactions: category.topTransactions.sort((a, b) => b.amount - a.amount).slice(0, 3),
+            }))
+            .sort((a, b) => b.amount - a.amount),
         transactionCount,
     };
 };

@@ -603,12 +603,7 @@
   background: #16a34a;
 }
 
-.legendIncome {
-  background: #16a34a;
-}
-
-.cashflowLegend,
-.chartLegend {
+.cashflowLegend {
   margin-top: 0.5rem;
   display: flex;
   flex-wrap: wrap;
@@ -786,79 +781,10 @@
   overflow-x: auto;
 }
 
-.chartPlot {
-  height: 9.3rem;
+.cashflowChart {
+  position: relative;
+  height: 18rem;
   padding: 0.6rem 0.15rem 0;
-  border-bottom: 1px solid #f1f5f9;
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 0.15rem;
-}
-
-.monthColumn {
-  min-width: 0;
-  padding: 0 0.08rem;
-  border: 0;
-  border-radius: 0.5rem 0.5rem 0 0;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.35rem;
-  background: transparent;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    background: #eef2ff;
-    outline: none;
-  }
-}
-
-.monthSelected {
-  background: #eef2ff;
-}
-
-.bars {
-  width: 100%;
-  height: calc(100% - 1rem);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 0.14rem;
-}
-
-.expenseBar,
-.incomeBar {
-  width: min(0.82rem, 42%);
-  min-height: 0;
-  border-radius: 0.28rem 0.28rem 0 0;
-  transition: height 0.35s ease, background 0.2s ease;
-}
-
-.expenseBar {
-  background: #6366f1;
-}
-
-.expenseBarSelected {
-  background: #e11d48;
-}
-
-.incomeBar {
-  background: #16a34a;
-}
-
-.monthLabel {
-  color: #94a3b8;
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.monthSelected .monthLabel {
-  color: #4f46e5;
 }
 
 .selectedMonthSummary {
@@ -903,15 +829,6 @@
   font-size: 0.65rem;
   font-weight: 800;
   white-space: nowrap;
-}
-
-.chartLegend {
-  justify-content: center;
-  color: #64748b;
-}
-
-.legendExpense {
-  background: #e11d48;
 }
 
 .categoryCount {

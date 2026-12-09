@@ -19,7 +19,6 @@ function KeyShiftHighlights({ baseline, current, baselineLabel, categoryChanges 
     <section className={styles.highlightsSection} aria-labelledby="key-shifts-heading">
       <div className={styles.sectionHeading}>
         <div>
-          <span className={styles.sectionEyebrow}>WHAT MOVED</span>
           <h2 id="key-shifts-heading">Key shifts</h2>
         </div>
       </div>
