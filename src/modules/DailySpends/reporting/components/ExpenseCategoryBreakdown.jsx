@@ -78,7 +78,7 @@ function ExpenseCategoryBreakdown({
                   >
                     <span className={styles.categoryIdentity}>
                       <span className={styles.categoryIcon} style={{ color, backgroundColor: `${color}15` }}>
-                        <Tag size={16} />
+                        {category.categoryIcon || <Tag size={16} />}
                       </span>
                       <span className={styles.categoryNameBlock}>
                         <span className={styles.categoryName}>{category.name}</span>
@@ -126,6 +126,7 @@ ExpenseCategoryBreakdown.propTypes = {
   categories: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
+    categoryIcon: PropTypes.string,
     amount: PropTypes.number.isRequired,
     count: PropTypes.number.isRequired,
     topTransactions: PropTypes.arrayOf(PropTypes.shape({
