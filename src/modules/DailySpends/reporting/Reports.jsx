@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import YearlyMasterReport from './YearlyMasterReport';
+import MonthlyComparison from './MonthlyComparison';
 import styles from './Reports.module.scss';
 
 function Reports() {
@@ -37,15 +38,7 @@ function Reports() {
           <YearlyMasterReport />
         </div>
       ) : (
-        <section
-          id="monthly-comparison-panel"
-          className={styles.comingSoon}
-          role="tabpanel"
-          aria-labelledby="monthly-comparison-tab"
-        >
-          <h1>Monthly Comparison</h1>
-          <p>Coming soon</p>
-        </section>
+        <MonthlyComparison />
       )}
     </div>
   );

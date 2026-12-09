@@ -1,8 +1,7 @@
 import PropTypes from 'prop-types';
 import Select from 'react-select';
+import { REPORT_MONTHS } from '../yearlyReportUtils';
 import styles from '../../styles/YearlyReport.module.scss';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const selectStyles = {
   control: (base) => ({
@@ -39,7 +38,7 @@ function ReportRangeSelector({
 }) {
   const startPeriod = startYear * 12 + startMonth;
   const endPeriod = endYear * 12 + endMonth;
-  const periods = years.flatMap((year) => MONTHS.map((name, month) => ({
+  const periods = years.flatMap((year) => REPORT_MONTHS.map((name, month) => ({
     value: year * 12 + month,
     label: `${name} ${year}`,
   }))).sort((a, b) => b.value - a.value);
