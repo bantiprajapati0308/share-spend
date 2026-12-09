@@ -169,7 +169,7 @@
   border: 1px solid #e2e8f0;
   border-radius: 1rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: 0.5rem;
   background: #fff;
@@ -187,13 +187,6 @@
   }
 }
 
-.rangeInputs {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
-  gap: 0.35rem;
-}
-
 .rangeSelect {
   min-width: 0;
   padding: 0.42rem 1.6rem 0.42rem 0.55rem;
@@ -201,13 +194,6 @@
   border-radius: 0.65rem;
   color: #334155;
   font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.rangeSeparator {
-  padding-bottom: 0.55rem;
-  color: #94a3b8;
-  font-size: 0.68rem;
   font-weight: 700;
 }
 

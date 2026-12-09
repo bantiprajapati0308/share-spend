@@ -1,0 +1,58 @@
+.reportsPage {
+  min-height: 100%;
+  background: #f8fafc;
+}
+
+.tabs {
+  width: min(100%, 850px);
+  margin: 0 auto;
+  padding: 0.75rem 1rem 0;
+  display: flex;
+  gap: 0.5rem;
+  background: #f8fafc;
+}
+
+.tab {
+  flex: 1;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: #64748b;
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+  }
+}
+
+.activeTab {
+  border-bottom-color: #4f46e5;
+  color: #4f46e5;
+}
+
+.comingSoon {
+  width: min(100%, 850px);
+  min-height: 14rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  text-align: center;
+
+  h1 {
+    margin: 0 0 0.5rem;
+    color: #0f172a;
+    font-size: 1.25rem;
+  }
+
+  p {
+    margin: 0;
+  }
+}

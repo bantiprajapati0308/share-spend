@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { HouseDoor, Calendar, HandThumbsUp } from 'react-bootstrap-icons';
+import { HouseDoor, Calendar, HandThumbsUp, BarChartLine } from 'react-bootstrap-icons';
 import styles from '../assets/scss/BottomNavigation.module.scss';
 
 function BottomNavigation() {
@@ -12,6 +12,15 @@ function BottomNavigation() {
             >
                 <Calendar size={16} />
                 <span className={styles.label}>Daily Spends</span>
+            </NavLink>
+
+            <NavLink
+                to="/reports"
+                className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ''}`}
+                style={{ textDecoration: 'none' }}
+            >
+                <BarChartLine size={16} />
+                <span className={styles.label}>Report</span>
             </NavLink>
 
             <NavLink
