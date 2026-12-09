@@ -39,12 +39,11 @@ const getAllocationSegments = (metrics) => {
     });
   }
 
-  let remaining = 100;
+  const totalAmount = segments.reduce((total, segment) => total + Math.max(0, segment.amount), 0);
   return segments.map((segment) => {
-    const width = metrics.incomeTotal > 0
-      ? Math.min(remaining, Math.max(0, (segment.amount / metrics.incomeTotal) * 100))
+    const width = totalAmount > 0
+      ? Math.min(100, Math.max(0, (segment.amount / totalAmount) * 100))
       : 0;
-    remaining = Math.max(0, remaining - width);
     return { ...segment, width };
   });
 };

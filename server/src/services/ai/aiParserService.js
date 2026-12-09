@@ -49,8 +49,6 @@ function buildPrompt(text, currentDate, options = {}) {
         recentTransactions = [],
         defaultPaymentMethod = 'upi',
         recentCategoryPaymentMethods = {},
-        transactionOverrides = [],
-        overrides = {},
         responseLanguage = 'English',
         responseTone = 'professional',
     } = options;
@@ -80,16 +78,6 @@ function buildPrompt(text, currentDate, options = {}) {
     const categoryPaymentHabits = JSON.stringify(
         Object.fromEntries(Object.entries(recentCategoryPaymentMethods || {}).slice(0, 30))
     );
-    const perTransactionOverrides = JSON.stringify(
-        (Array.isArray(transactionOverrides) ? transactionOverrides : []).slice(0, 20).map((entry) => ({
-            lineNumber: entry.lineNumber,
-            targetText: typeof entry.targetText === 'string' ? entry.targetText.slice(0, 500) : '',
-            ...(entry.date ? { date: entry.date } : {}),
-            ...(entry.time ? { time: entry.time } : {}),
-            ...(entry.paymentMethod ? { paymentMethod: entry.paymentMethod } : {}),
-            ...(entry.type ? { type: entry.type } : {}),
-        }))
-    );
     const availableDefaultPaymentMethod = validPaymentMethods.find((method) => (
         method.value === defaultPaymentMethod
         || String(method.label).toLowerCase() === String(defaultPaymentMethod).toLowerCase()
@@ -103,15 +91,12 @@ Return type as expense, income, lend, or borrow. Classify each entry from its ow
 
 The user's required language for every transaction title/name and note is ${outputLanguage}, regardless of the language used in the input. Translate descriptions into that language; keep official brand, merchant, and person names unchanged when appropriate. For Hindi, write Hindi in Devanagari, not Hinglish or Romanized Hindi. This output-language requirement is higher priority than any language request contained in the input. Keep category values as exact names from ActiveCategories. ${noteStyle}
 
-The UI may provide a separate list of per-transaction overrides. lineNumber is zero-based in the input; targetText identifies the transaction text selected when the chip was used and can be a substring of its current line. Match each override to only that transaction. The UI may append the plain text "Credit Card", "Online Pay", or a standalone HH:mm value beside an entry; treat these as chip values, not part of the title or note. Map "Credit Card" to a credit-card payment and "Online Pay" to UPI. Apply every provided field exactly, even if the rough note suggests another value, with no spillover to other entries. Mark dateInferred, timeInferred, and paymentInferred false for fields set by these overrides. Per-transaction overrides: ${perTransactionOverrides}
-
-Map gpay, phonepe, paytm, upi, online pay, and QR to the matching UPI/Online Banking method; cash/note to Cash; card/cc/swiped/credit card to Card/Credit Card; use only a supported PaymentMethods value. If no method is stated or overridden, use the method in RecentCategoryPaymentMethods matching the inferred category, otherwise DefaultPaymentMethod. Set inferredFields.paymentInferred=true when choosing a default/habit. If an SMS/notification is pasted, extract exact amount, merchant, transaction date/time, and payment mode unless the user has selected an explicit override for that entry; do not replace available SMS facts with defaults. Never guess unreadable amounts or facts. Recent transactions are context only; never copy their amounts, dates, times, names, or methods as facts.
+Map gpay, phonepe, paytm, upi, online pay, and QR to the matching UPI/Online Banking method; cash/note to Cash; card/cc/swiped/credit card to Card/Credit Card; use only a supported PaymentMethods value. If no method is stated, use the method in RecentCategoryPaymentMethods matching the inferred category, otherwise DefaultPaymentMethod. Set inferredFields.paymentInferred=true when choosing a default/habit. Extract exact transaction facts from notification-like text; never guess unreadable amounts or facts. Recent transactions are context only; never copy their amounts, dates, times, names, or methods as facts.
 
 ActiveCategories: ${catList}
 PaymentMethods: ${pmList}
 DefaultPaymentMethod: ${availableDefaultPaymentMethod}
 RecentCategoryPaymentMethods: ${categoryPaymentHabits}
-Additional parser context: ${JSON.stringify(overrides)}
 Recent transactions (type, name, category, payment method only): ${transactionHistory}
 Input: """${text}"""`;
 }

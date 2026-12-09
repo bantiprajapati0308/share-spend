@@ -1,15 +1,81 @@
-import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { InfoCircle, PencilSquare, Trash3, CheckCircleFill, X } from 'react-bootstrap-icons';
-import { categoryForId, displayPaymentMethod, formatQuickAddDateTime, getFieldExplanation } from '../quickAddUtils';
-import AddExpenseForm from '../../components/AddExpenseForm';
+import { CheckCircleFill, ExclamationCircleFill, ExclamationTriangleFill, Trash3 } from 'react-bootstrap-icons';
+import { categoryForId, displayPaymentMethod, getFieldExplanation } from '../quickAddUtils';
+import DatePickerInput from '../../../../utils/DatePickerInput';
+import { formatLocalDate } from '../../utils/dateUtils';
 import PersonNameDropdown from '../../../../components/common/PersonNameDropdown';
 import { TRANSACTION_TYPES } from '../../../BorrowLend/constants/transactionTypes';
 import styles from '../QuickAdd.module.scss';
 
 const CONFIDENCE_WEIGHT = { high: 0, medium: 1, low: 2 };
 
-function QuickAddReviewCard({ transaction, index, categories, paymentMethods, onChange, onRemove }) {
+function ReviewField({
+    field,
+    label,
+    index,
+    confidence,
+    status,
+    onConfirm,
+    onFocusField,
+    prefix,
+    children,
+}) {
+    const isVerified = status === 'verified' || status === 'confirmed';
+    const tone = isVerified && confidence !== 'high'
+        ? 'Verified'
+        : confidence[0].toUpperCase() + confidence.slice(1);
+    const showIndicator = confidence !== 'high';
+    const IndicatorIcon = isVerified
+        ? CheckCircleFill
+        : confidence === 'low'
+            ? ExclamationCircleFill
+            : ExclamationTriangleFill;
+
+    return (
+        <div
+            id={`quick-add-field-${index}-${field}`}
+            tabIndex="-1"
+            className={`${styles.reviewValue} ${styles[`reviewField${field[0].toUpperCase()}${field.slice(1)}`]}`}
+        >
+            <span>{label}</span>
+            <div className={`${styles.reviewInputWrap} ${styles[`reviewControl${tone}`]}`}>
+                {prefix && <span className={styles.reviewAmountPrefix}>{prefix}</span>}
+                {children}
+                {showIndicator && (
+                    isVerified
+                        ? <span className={`${styles.reviewFieldIndicator} ${styles.reviewFieldVerified}`} role="img" aria-label={`${label} verified`}><IndicatorIcon size={16} /></span>
+                        : <button
+                            type="button"
+                            className={`${styles.reviewFieldIndicator} ${confidence === 'low' ? styles.reviewFieldLow : styles.reviewFieldMedium}`}
+                            onClick={() => (confidence === 'low' ? onFocusField(index, field) : onConfirm(field))}
+                            aria-label={confidence === 'low' ? `Review ${label}` : `Confirm ${label}`}
+                            title={confidence === 'low' ? getFieldExplanation(field, confidence) : `Confirm ${label}`}
+                        >
+                            <IndicatorIcon size={16} />
+                        </button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+ReviewField.propTypes = {
+    field: PropTypes.string.isRequired,
+    label: PropTypes.string.isRequired,
+    index: PropTypes.number.isRequired,
+    confidence: PropTypes.oneOf(['high', 'medium', 'low']).isRequired,
+    status: PropTypes.string.isRequired,
+    onConfirm: PropTypes.func.isRequired,
+    onFocusField: PropTypes.func.isRequired,
+    prefix: PropTypes.node,
+    children: PropTypes.node.isRequired,
+};
+
+ReviewField.defaultProps = {
+    prefix: null,
+};
+
+function QuickAddReviewCard({ transaction, index, categories, paymentMethods, onChange, onRemove, onFocusField }) {
     const category = categoryForId(categories, transaction.categoryId);
     const transactionTypeLabel = ({
         expense: 'Expense',
@@ -23,209 +89,165 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
         : ['borrowed', 'borrowed pay'].includes(categoryName)
             ? TRANSACTION_TYPES.TOOK
             : null;
-    const [isEditing, setIsEditing] = useState(false);
-    const [activeHint, setActiveHint] = useState(null);
-    const activeHintRef = useRef(null);
+    const nameLabel = personNameType
+        ? 'Person name'
+        : ['income', 'borrow'].includes(transaction.type) ? 'Income name' : 'Expense name';
     const update = (changes) => onChange(index, changes);
     const stateFor = (field) => {
         const confidence = transaction[`${field}Confidence`] || 'high';
-        return { confidence, status: transaction[`${field}Status`] || (confidence === 'high' ? 'confirmed' : 'pending') };
-    };
-    const dateState = [stateFor('date'), stateFor('time')].sort((a, b) => CONFIDENCE_WEIGHT[b.confidence] - CONFIDENCE_WEIGHT[a.confidence])[0];
-    const reviewFields = [
-        { field: 'category', label: 'Category', value: `${category?.emoji || '📦'} ${category?.name || 'Uncategorized'}`, ...stateFor('category') },
-        { field: 'amount', label: 'Amount', value: `₹${Number(transaction.amount || 0).toLocaleString('en-IN')}`, ...stateFor('amount') },
-        { field: 'name', label: personNameType ? 'Person name' : 'Expense name', value: transaction.name || (personNameType ? 'Select person' : 'Untitled expense'), ...stateFor('name') },
-        { field: 'date', label: 'Date & time', value: formatQuickAddDateTime(transaction), ...dateState },
-    ];
-    const noteState = stateFor('note');
-    const summaryBadges = [
-        ...reviewFields,
-        { field: 'note', label: 'Notes', value: transaction.note || '', ...noteState },
-        { field: 'paymentMethod', label: 'Payment method', value: displayPaymentMethod(paymentMethods, transaction.paymentMethod), ...stateFor('paymentMethod') },
-    ].filter((item) => item.status !== 'confirmed' && item.confidence !== 'high');
-    const availableCategories = categories.filter((item) => item.isEnable && item.type === (['income', 'borrow'].includes(transaction.type) ? 'income' : 'spend'));
-
-    useEffect(() => {
-        if (!activeHint) return undefined;
-        const handlePointerDown = (event) => {
-            if (!activeHintRef.current?.contains(event.target)) setActiveHint(null);
+        return {
+            confidence,
+            status: transaction[`${field}Status`] || (confidence === 'high' ? 'verified' : 'pending'),
         };
-        document.addEventListener('pointerdown', handlePointerDown);
-        return () => document.removeEventListener('pointerdown', handlePointerDown);
-    }, [activeHint]);
+    };
+    const dateStates = [stateFor('date'), stateFor('time')];
+    const dateState = {
+        confidence: dateStates.reduce((lower, current) => (
+            CONFIDENCE_WEIGHT[current.confidence] > CONFIDENCE_WEIGHT[lower.confidence] ? current : lower
+        )).confidence,
+        status: dateStates.every((state) => state.status === 'verified' || state.status === 'confirmed') ? 'verified' : 'pending',
+    };
+    const availableCategories = categories.filter((item) => item.isEnable && item.type === (['income', 'borrow'].includes(transaction.type) ? 'income' : 'spend'));
 
     const confirmField = (field) => {
         if (field === 'date') {
-            update({ dateConfidence: 'high', dateStatus: 'confirmed', timeConfidence: 'high', timeStatus: 'confirmed' });
+            update({ dateStatus: 'verified', timeStatus: 'verified' });
             return;
         }
-        update({ [`${field}Confidence`]: 'high', [`${field}Status`]: 'confirmed' });
+        update({ [`${field}Status`]: 'verified' });
     };
 
-    const saveInlineEdit = (editedTransaction) => {
-        const [date = '', time = transaction.time || '12:00'] = (editedTransaction.date || '').split('T');
+    const confirmEditedField = (field, changes) => {
+        if (field === 'date') {
+            update({
+                ...changes,
+                dateStatus: 'verified',
+                timeStatus: 'verified',
+            });
+            return;
+        }
         update({
-            ...editedTransaction,
-            date: date || transaction.date,
-            time,
-            note: editedTransaction.notes || '',
-            paymentMethod: editedTransaction.paymentMethodId || null,
+            ...changes,
+            [`${field}Status`]: 'verified',
         });
-        setIsEditing(false);
     };
 
-    const formConfidence = {
-        ...transaction,
-        ...(CONFIDENCE_WEIGHT[stateFor('time').confidence] > CONFIDENCE_WEIGHT[stateFor('date').confidence]
-            ? { dateConfidence: transaction.timeConfidence, dateStatus: transaction.timeStatus }
-            : {}),
-    };
+    const date = transaction.date || formatLocalDate(new Date());
+    const time = (transaction.time || '12:00').slice(0, 5);
 
     return (
         <article className={styles.reviewCard}>
-            {!isEditing && <>
             <div className={styles.reviewRowTop}>
                 <span className={styles.transactionNumber}>{index + 1}</span>
-                <div className={styles.reviewMainInfo}><span className={styles.reviewType}>{transactionTypeLabel} draft</span></div>
+                <div className={styles.reviewMainInfo}>
+                    <span className={styles.reviewType}>{transactionTypeLabel} draft</span>
+                </div>
                 <div className={styles.reviewActions}>
-                    {summaryBadges.map((badge) => {
-                        const explanation = badge.field === 'date' ? 'Date or time was inferred from your input. Please review it.' : getFieldExplanation(badge.field, badge.confidence);
-                        return (
-                            <span
-                                key={badge.field}
-                                ref={activeHint === badge.field ? activeHintRef : null}
-                                className={`${styles.confidenceTooltipWrap} ${activeHint === badge.field ? styles.confidenceTooltipOpen : ''}`}
-                            >
-                                <button
-                                    type="button"
-                                    className={`${styles.confidenceButton} ${styles[`confidenceButton${badge.confidence}`]}`}
-                                    aria-label={`${badge.label}: ${explanation}`}
-                                    title={explanation}
-                                    aria-expanded={activeHint === badge.field}
-                                    onClick={() => setActiveHint(activeHint === badge.field ? null : badge.field)}
-                                >
-                                    <InfoCircle size={14} />
-                                </button>
-                                <span className={styles.confidencePopover} role="tooltip">{explanation}</span>
-                                <button
-                                    type="button"
-                                    className={styles.confidenceConfirmButton}
-                                    onClick={() => confirmField(badge.field)}
-                                    aria-label={`Confirm ${badge.label}`}
-                                    title={`Confirm ${badge.label}`}
-                                >
-                                    <CheckCircleFill size={14} />
-                                </button>
-                            </span>
-                        );
-                    })}
-                    <button type="button" className={styles.iconButton} aria-label={isEditing ? 'Close editor' : 'Edit transaction'} title={isEditing ? 'Close editor' : 'Review this transaction'} onClick={() => setIsEditing((editing) => !editing)}>{isEditing ? <X size={17} /> : <PencilSquare size={15} />}</button>
-                    <button type="button" className={styles.trashButton} onClick={() => onRemove(index)} aria-label="Remove transaction"><Trash3 size={15} /></button>
+                    <button
+                        type="button"
+                        className={styles.trashButton}
+                        onClick={() => onRemove(index)}
+                        aria-label={`Remove ${transactionTypeLabel.toLowerCase()} transaction ${index + 1}`}
+                        title="Remove transaction"
+                    >
+                        <Trash3 size={15} />
+                    </button>
                 </div>
             </div>
 
             <div className={styles.reviewValueGrid}>
-                {reviewFields.map((item) => <div className={styles.reviewValue} key={item.field}>
-                    <span>{item.label}</span>
-                    {item.field === 'category'
-                        ? <select aria-label={`Category for transaction ${index + 1}`} value={transaction.categoryId || ''} onChange={(event) => {
+                <ReviewField field="name" label={nameLabel} index={index} {...stateFor('name')} onConfirm={confirmField} onFocusField={onFocusField}>
+                    {personNameType
+                        ? <PersonNameDropdown
+                            value={transaction.name || ''}
+                            onChange={(name) => confirmEditedField('name', { name, title: name })}
+                            type={personNameType}
+                            placeholder="Select person"
+                            className={styles.personNameDropdown}
+                        />
+                        : <input
+                            aria-label={`Title for transaction ${index + 1}`}
+                            value={transaction.name || ''}
+                            onChange={(event) => confirmEditedField('name', { name: event.target.value, title: event.target.value })}
+                        />}
+                </ReviewField>
+
+                <ReviewField field="amount" label="Amount" index={index} {...stateFor('amount')} onConfirm={confirmField} onFocusField={onFocusField} prefix="₹">
+                    <input
+                        aria-label={`Amount for transaction ${index + 1}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={transaction.amount ?? ''}
+                        onChange={(event) => confirmEditedField('amount', {
+                            amount: event.target.value === '' ? null : Number(event.target.value),
+                        })}
+                    />
+                </ReviewField>
+
+                <ReviewField field="category" label="Category" index={index} {...stateFor('category')} onConfirm={confirmField} onFocusField={onFocusField}>
+                    <select
+                        aria-label={`Category for transaction ${index + 1}`}
+                        value={transaction.categoryId || ''}
+                        onChange={(event) => {
                             const selectedCategory = availableCategories.find((option) => option.id === event.target.value);
-                            update({
+                            confirmEditedField('category', {
                                 categoryId: event.target.value || null,
                                 category: selectedCategory?.name || null,
-                                categoryConfidence: 'high',
-                                categoryStatus: 'confirmed',
                             });
-                        }}><option value="">Choose category</option>{availableCategories.map((option) => <option key={option.id} value={option.id}>{option.emoji} {option.name}</option>)}</select>
-                        : item.field === 'name' && personNameType
-                            ? <PersonNameDropdown
-                                value={transaction.name || ''}
-                                onChange={(name) => update({
-                                    name,
-                                    title: name,
-                                    nameConfidence: 'high',
-                                    nameStatus: 'confirmed',
-                                })}
-                                type={personNameType}
-                                placeholder="Select person"
-                                className={styles.personNameDropdown}
-                            />
-                        : item.field === 'name'
-                            ? <input aria-label={`Title for transaction ${index + 1}`} value={transaction.name || ''} onChange={(event) => update({
-                                name: event.target.value,
-                                title: event.target.value,
-                                nameConfidence: 'high',
-                                nameStatus: 'confirmed',
-                            })} />
-                        : item.field === 'amount'
-                            ? <input aria-label={`Amount for transaction ${index + 1}`} type="number" min="0" step="0.01" value={transaction.amount ?? ''} onChange={(event) => update({
-                                amount: event.target.value === '' ? null : Number(event.target.value),
-                                amountConfidence: 'high',
-                                amountStatus: 'confirmed',
-                            })} />
-                        : item.field === 'date'
-                            ? <input aria-label={`Date and time for transaction ${index + 1}`} type="datetime-local" step="60" value={`${transaction.date || ''}T${(transaction.time || '12:00').slice(0, 5)}`} onChange={(event) => {
-                                const [date, time] = event.target.value.split('T');
-                                if (date && time) update({
-                                    date,
-                                    time,
-                                    dateConfidence: 'high',
-                                    dateStatus: 'confirmed',
-                                    timeConfidence: 'high',
-                                    timeStatus: 'confirmed',
-                                });
-                            }} />
-                        : <strong>{item.value}</strong>}
-                </div>)}
-            </div>
-            <div className={styles.reviewMetaLine}><label htmlFor={`payment-method-${index}`}>Payment method:</label><select id={`payment-method-${index}`} className={styles.quickPaymentSelect} value={transaction.paymentMethod || ''} onChange={(event) => update({ paymentMethod: event.target.value || null, paymentMethodConfidence: 'high', paymentMethodStatus: 'confirmed' })}><option value="">Choose payment method</option>{paymentMethods.map((method) => <option key={method.value} value={method.value}>{displayPaymentMethod(paymentMethods, method.value)}</option>)}</select></div>
-            <div className={styles.noteField}>
-                <span>Notes</span>
-                <div className={styles.reviewFieldControl}>
+                        }}
+                    >
+                        <option value="">Choose category</option>
+                        {availableCategories.map((option) => <option key={option.id} value={option.id}>{option.emoji} {option.name}</option>)}
+                    </select>
+                </ReviewField>
+
+                <ReviewField field="paymentMethod" label="Payment method" index={index} {...stateFor('paymentMethod')} onConfirm={confirmField} onFocusField={onFocusField}>
+                    <select
+                        aria-label={`Payment method for transaction ${index + 1}`}
+                        value={transaction.paymentMethod || ''}
+                        onChange={(event) => confirmEditedField('paymentMethod', { paymentMethod: event.target.value || null })}
+                    >
+                        <option value="">Choose payment method</option>
+                        {paymentMethods.map((method) => <option key={method.value} value={method.value}>{displayPaymentMethod(paymentMethods, method.value)}</option>)}
+                    </select>
+                </ReviewField>
+
+                <ReviewField field="date" label="Date & time" index={index} {...dateState} onConfirm={confirmField} onFocusField={onFocusField}>
+                    <DatePickerInput
+                        value={`${date}T${time}`}
+                        onChange={(value) => {
+                            const [nextDate, nextTime] = value.split('T');
+                            if (nextDate && nextTime) confirmEditedField('date', { date: nextDate, time: nextTime });
+                        }}
+                        maxDate={formatLocalDate(new Date())}
+                        placeholder="Select date & time"
+                        showTimeSelect
+                    />
+                </ReviewField>
+
+                <ReviewField field="note" label="Notes" index={index} {...stateFor('note')} onConfirm={confirmField} onFocusField={onFocusField}>
                     <textarea
                         aria-label={`Notes for transaction ${index + 1}`}
                         placeholder="Add a note..."
                         rows={2}
                         value={transaction.note || ''}
-                        onChange={(event) => update({
-                            note: event.target.value,
-                            noteConfidence: 'high',
-                            noteStatus: 'pending',
-                        })}
+                        onChange={(event) => confirmEditedField('note', { note: event.target.value })}
                     />
-                    <button
-                        type="button"
-                        className={styles.reviewConfirmButton}
-                        onClick={() => confirmField('note')}
-                        aria-label={noteState.status === 'confirmed' ? 'Notes confirmed' : 'Confirm notes'}
-                        title={noteState.status === 'confirmed' ? 'Notes confirmed' : 'Confirm notes'}
-                    >
-                        <CheckCircleFill size={16} />
-                    </button>
-                </div>
+                </ReviewField>
             </div>
-            </>}
-
-            {isEditing && <div className={styles.inlineEditor}>
-                <div className={styles.editorToolbar}><span>Editing {transactionTypeLabel.toLowerCase()}</span><button type="button" className={styles.iconButton} onClick={() => setIsEditing(false)} aria-label="Close editor"><X size={17} /></button></div>
-                <AddExpenseForm
-                    inlineQuickAddEdit
-                    isEditMode
-                    editingTransaction={{ ...transaction, categoryName: category?.name || transaction.categoryName, category: category?.name || transaction.categoryName, categoryIcon: category?.emoji || transaction.categoryIcon || '📦', date: `${transaction.date || ''}T${transaction.time || '12:00'}`, notes: transaction.note || '', paymentMethodId: transaction.paymentMethod || null }}
-                    quickAddConfidence={formConfidence}
-                    onConfirmQuickAddField={confirmField}
-                    onUpdateExpense={saveInlineEdit}
-                    onCancelEdit={() => setIsEditing(false)}
-                />
-            </div>}
         </article>
     );
 }
 
 QuickAddReviewCard.propTypes = {
-    transaction: PropTypes.object.isRequired, index: PropTypes.number.isRequired, categories: PropTypes.array.isRequired,
-    paymentMethods: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired, onRemove: PropTypes.func.isRequired,
+    transaction: PropTypes.object.isRequired,
+    index: PropTypes.number.isRequired,
+    categories: PropTypes.array.isRequired,
+    paymentMethods: PropTypes.array.isRequired,
+    onChange: PropTypes.func.isRequired,
+    onRemove: PropTypes.func.isRequired,
+    onFocusField: PropTypes.func.isRequired,
 };
 
 export default QuickAddReviewCard;

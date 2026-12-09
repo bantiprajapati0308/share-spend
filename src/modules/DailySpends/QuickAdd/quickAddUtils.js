@@ -1,16 +1,3 @@
-export const confidenceTone = (confidence) => {
-    if (confidence === 'low') return 'alert';
-    if (confidence === 'medium') return 'warning';
-    return 'normal';
-};
-
-const defaultFieldMeta = (field, confidence, status = 'pending') => ({
-    field,
-    confidence: ['high', 'medium', 'low'].includes(confidence) ? confidence : 'high',
-    status,
-    explanation: getFieldExplanation(field, confidence),
-});
-
 export const getFieldExplanation = (field, confidence) => {
     const base = {
         category: 'Category was inferred based on your input. Please verify this value.',
@@ -34,8 +21,7 @@ export const getFieldConfidenceState = ({ field, confidence, status } = {}) => {
     const state = {
         field,
         level,
-        status: status || (level === 'high' ? 'confirmed' : 'pending'),
-        icon: level === 'low' ? 'alert' : level === 'medium' ? 'warning' : 'check',
+        status: status || (level === 'high' ? 'verified' : 'pending'),
         explanation: getFieldExplanation(field, level),
     };
 
@@ -53,7 +39,7 @@ export const getTransactionFieldMeta = (transaction = {}) => {
         const base = getFieldConfidenceState({
             field,
             confidence: confidence || 'high',
-            status: fieldState.status || (confidence === 'high' ? 'confirmed' : 'pending'),
+            status: transaction[`${field}Status`] || fieldState.status || (confidence === 'high' ? 'verified' : 'pending'),
         });
 
         acc[field] = { ...base, ...fieldState };
@@ -61,53 +47,40 @@ export const getTransactionFieldMeta = (transaction = {}) => {
     }, {});
 };
 
-export const normalizeQuickAddTransaction = (transaction = {}) => {
-    if (!transaction || typeof transaction !== 'object') return transaction;
-
-    const normalized = { ...transaction };
-    normalized.fieldMeta = getTransactionFieldMeta(normalized);
-    normalized.categoryConfidence = normalized.categoryConfidence || 'high';
-    normalized.paymentMethodConfidence = normalized.paymentMethodConfidence || 'high';
-    normalized.dateConfidence = normalized.dateConfidence || 'high';
-    normalized.timeConfidence = normalized.timeConfidence || 'high';
-    normalized.amountConfidence = normalized.amountConfidence || 'high';
-    normalized.nameConfidence = normalized.nameConfidence || 'high';
-
-    return normalized;
-};
+const isVerified = (status) => status === 'verified' || status === 'confirmed';
+const isUnresolvedLow = (field) => field.level === 'low' && !isVerified(field.status);
 
 export const hasUnresolvedLowConfidence = (transaction = {}) => {
     const fieldMeta = getTransactionFieldMeta(transaction);
-    return Object.values(fieldMeta).some((meta) => meta.level === 'low' && meta.status !== 'confirmed');
+    return Object.values(fieldMeta).some(isUnresolvedLow);
+};
+
+export const getFirstUnresolvedLowConfidence = (transactions = []) => {
+    const fields = ['name', 'amount', 'category', 'paymentMethod', 'date', 'time', 'note'];
+
+    for (let index = 0; index < transactions.length; index += 1) {
+        const fieldMeta = getTransactionFieldMeta(transactions[index]);
+        const field = fields.find((name) => isUnresolvedLow(fieldMeta[name]));
+        if (field) return { index, field: field === 'time' ? 'date' : field };
+    }
+
+    return null;
 };
 
 export const getReviewSaveState = (transactions = []) => {
-    const unresolvedLow = transactions.filter((transaction) => hasUnresolvedLowConfidence(transaction)).length;
-    const readyCount = transactions.filter((transaction) => !hasUnresolvedLowConfidence(transaction)).length;
+    const unresolvedCount = transactions.reduce((count, transaction) => {
+        const fieldMeta = getTransactionFieldMeta(transaction);
+        const dateTimeUnresolved = isUnresolvedLow(fieldMeta.date) || isUnresolvedLow(fieldMeta.time);
+        const otherUnresolved = ['name', 'amount', 'category', 'paymentMethod', 'note']
+            .filter((field) => isUnresolvedLow(fieldMeta[field])).length;
+        return count + otherUnresolved + Number(dateTimeUnresolved);
+    }, 0);
 
     return {
-        disabled: unresolvedLow > 0,
-        message: unresolvedLow > 0 ? 'Please resolve the fields marked in red before saving.' : '',
-        readyCount,
+        disabled: unresolvedCount > 0,
+        unresolvedCount,
+        message: unresolvedCount > 0 ? 'Please resolve the fields marked in red before saving.' : '',
     };
-};
-
-export const formatQuickAddDateTime = (transaction = {}) => {
-    if (!transaction.date && !transaction.time) return 'Date not specified';
-
-    const dateValue = transaction.date
-        ? new Date(`${transaction.date}T${transaction.time || '00:00:00'}`)
-        : new Date();
-
-    if (Number.isNaN(dateValue.getTime())) return 'Date not specified';
-
-    return new Intl.DateTimeFormat('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-    }).format(dateValue).replace(' at ', ' · ');
 };
 
 export const categoryForId = (categories, categoryId) =>
