@@ -16,6 +16,7 @@ import QuickAddPanel from './QuickAdd/components/QuickAddPanel';
 import styles from './styles/DailySpends.module.scss';
 import { toast } from 'react-toastify';
 import FloatingActionButton from '../../components/common/FloatingActionButton';
+import { useSelector } from 'react-redux';
 import AIUnlockCard from '../../components/common/AIUnlockCard';
 import { DailySpendTabsList } from '../../Util';
 import { formatLocalDate, getTransactionDateKey, parseLocalDate } from './utils/dateUtils';
@@ -37,6 +38,7 @@ function TabLoader() {
 function DailySpends({ aiEnabled = false }) {
     const location = useLocation();
     const navigate = useNavigate();
+    const quickAddStatus = useSelector((state) => state.quickAdd.status);
     const [activeLandingTab, setActiveLandingTab] = useState('add-transaction');
     const [selectedType, setSelectedType] = useState('spend');
     const [selectedCategoryId, setSelectedCategoryId] = useState(null);
@@ -418,7 +420,7 @@ function DailySpends({ aiEnabled = false }) {
                 </Col>
             </Row>
 
-            <FloatingActionButton onClick={handleFAB} ariaLabel="Add new transaction" fixed />
+            {quickAddStatus !== 'review' && <FloatingActionButton onClick={handleFAB} ariaLabel="Add new transaction" fixed />}
         </Container>
     );
 }

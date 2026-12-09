@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { Form, Spinner } from 'react-bootstrap';
-import { toast } from 'react-toastify';
 import Select from 'react-select';
 import useCategoryContext from '../hooks/useCategoryContext';
 
@@ -18,7 +17,6 @@ function CategorySelectDropdown({
     isMulti = false,
     type = 'spend', // 'spend' or 'income' - filter categories by type
     placeholder = 'Select a category...',
-    confidenceState,
 }) {
     const { categories, loading, isInitialized } = useCategoryContext();
 
@@ -42,8 +40,8 @@ function CategorySelectDropdown({
             ...base,
             minHeight: '40px',
             borderRadius: '0.75rem',
-            borderColor: confidenceState === 'low' ? '#dc3545' : confidenceState === 'medium' ? '#f59e0b' : confidenceState === 'confirmed' ? '#28a745' : '#dee2e6',
-            borderWidth: confidenceState ? '2px' : '1px',
+            borderColor: '#dee2e6',
+            borderWidth: '1px',
             '&:hover': {
                 borderColor: '#1e62d0',
             },
@@ -97,14 +95,12 @@ CategorySelectDropdown.propTypes = {
     isMulti: PropTypes.bool,
     type: PropTypes.oneOf(['spend', 'income']),
     placeholder: PropTypes.string,
-    confidenceState: PropTypes.oneOf(['low', 'medium', 'confirmed']),
 };
 
 CategorySelectDropdown.defaultProps = {
     isMulti: false,
     type: 'spend',
     placeholder: 'Select a category...',
-    confidenceState: undefined,
 };
 
 export default CategorySelectDropdown;

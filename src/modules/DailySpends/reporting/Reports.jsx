@@ -4,22 +4,11 @@ import MonthlyComparison from './MonthlyComparison';
 import styles from './Reports.module.scss';
 
 function Reports() {
-  const [activeTab, setActiveTab] = useState('yearly');
+  const [activeTab, setActiveTab] = useState('monthly');
 
   return (
     <div className={styles.reportsPage}>
       <div className={styles.tabs} role="tablist" aria-label="Reports">
-        <button
-          type="button"
-          id="yearly-expenses-tab"
-          role="tab"
-          aria-selected={activeTab === 'yearly'}
-          aria-controls="yearly-expenses-panel"
-          className={`${styles.tab} ${activeTab === 'yearly' ? styles.activeTab : ''}`}
-          onClick={() => setActiveTab('yearly')}
-        >
-          Yearly Expenses
-        </button>
         <button
           type="button"
           id="monthly-comparison-tab"
@@ -30,6 +19,17 @@ function Reports() {
           onClick={() => setActiveTab('monthly')}
         >
           Monthly Comparison
+        </button>
+         <button
+          type="button"
+          id="yearly-expenses-tab"
+          role="tab"
+          aria-selected={activeTab === 'yearly'}
+          aria-controls="yearly-expenses-panel"
+          className={`${styles.tab} ${activeTab === 'yearly' ? styles.activeTab : ''}`}
+          onClick={() => setActiveTab('yearly')}
+        >
+          Yearly Expenses
         </button>
       </div>
 

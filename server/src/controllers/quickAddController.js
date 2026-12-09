@@ -166,44 +166,6 @@ function isSupportedContextValue(value) {
     return typeof value === 'string' && value.trim().length > 0 && value.length <= 100;
 }
 
-function sanitizeOverrides(value) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-    const overrides = {};
-    if (['expense', 'income', 'lend', 'borrow'].includes(value.type)) overrides.type = value.type;
-    if (isSupportedContextValue(value.paymentMethod)) overrides.paymentMethod = value.paymentMethod;
-    if (isValidDate(value.date)) overrides.date = value.date;
-    if (typeof value.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.time)) overrides.time = value.time;
-    return overrides;
-}
-
-function sanitizeTransactionOverrides(value) {
-    if (!Array.isArray(value)) return [];
-    return value.slice(0, 20).reduce((overrides, entry) => {
-        const validTargetText = typeof entry?.targetText === 'string'
-            && entry.targetText.trim().length > 0
-            && entry.targetText.length <= 500;
-        if (
-            !entry
-            || typeof entry !== 'object'
-            || !Number.isInteger(entry.lineNumber)
-            || entry.lineNumber < 0
-            || entry.lineNumber > 2000
-            || !validTargetText
-        ) return overrides;
-
-        const sanitized = {
-            lineNumber: entry.lineNumber,
-            targetText: entry.targetText.slice(0, 500),
-        };
-        if (isValidDate(entry.date)) sanitized.date = entry.date;
-        if (typeof entry.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time)) sanitized.time = entry.time;
-        if (isSupportedContextValue(entry.paymentMethod)) sanitized.paymentMethod = entry.paymentMethod;
-        if (['expense', 'income', 'lend', 'borrow'].includes(entry.type)) sanitized.type = entry.type;
-        if (Object.keys(sanitized).length > 2) overrides.push(sanitized);
-        return overrides;
-    }, []);
-}
-
 // POST /api/quick-add/parse
 const parse = async (req, res) => {
     try {
@@ -212,10 +174,7 @@ const parse = async (req, res) => {
             image = null,
             clientTimestamp,
             timezoneOffset,
-            defaultPaymentMethod,
             recentCategoryPaymentMethods = {},
-            transactionOverrides = [],
-            overrides = {},
         } = req.body || {};
         if (typeof text !== 'string' || (!text.trim() && !image)) return badRequest(res, 'Add a description or receipt image');
         const clientDateTime = getClientDateTime(clientTimestamp, timezoneOffset);
@@ -286,9 +245,7 @@ const parse = async (req, res) => {
             };
         });
         const { currentDate, currentTime, timezone } = clientDateTime;
-        const requestedDefaultPaymentMethod = isSupportedContextValue(defaultPaymentMethod)
-            ? defaultPaymentMethod
-            : preferences.defaultPaymentMethod || 'upi';
+        const defaultPaymentMethod = preferences.defaultPaymentMethod || 'upi';
 
         const parsed = await parseText(text, {
             currentDate,
@@ -299,10 +256,8 @@ const parse = async (req, res) => {
             paymentMethods,
             timezone,
             recentTransactions: promptHistory,
-            defaultPaymentMethod: requestedDefaultPaymentMethod,
+            defaultPaymentMethod,
             recentCategoryPaymentMethods: categoryPaymentHabits,
-            transactionOverrides: sanitizeTransactionOverrides(transactionOverrides),
-            overrides: sanitizeOverrides(overrides),
             responseLanguage: responsePreferences.language,
             responseTone: responsePreferences.tone,
             image: validatedImage,

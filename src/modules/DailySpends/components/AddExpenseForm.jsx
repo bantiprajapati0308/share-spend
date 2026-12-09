@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { Row, Col, Spinner } from 'react-bootstrap';
-import { Plus, PencilSquare, CheckCircleFill, ExclamationTriangleFill, ExclamationCircleFill } from 'react-bootstrap-icons';
+import { Plus, PencilSquare } from 'react-bootstrap-icons';
 import { toast } from 'react-toastify';
 import { useSelector } from 'react-redux';
 import DatePickerInput from '../../../utils/DatePickerInput';
@@ -24,9 +24,6 @@ function AddExpenseForm({
     isEditMode,
     onCancelEdit,
     onGoToCategories,
-    inlineQuickAddEdit = false,
-    quickAddConfidence,
-    onConfirmQuickAddField,
     editScrollTargetRef,
 }) {
     const nowDatetime = () => {
@@ -60,9 +57,7 @@ function AddExpenseForm({
             return;
         }
 
-        // Inline quick-add updates its transaction object as fields are confirmed.
-        // Initialize once per edit session so those updates do not overwrite form input.
-        const editKey = editingTransaction.id ?? (inlineQuickAddEdit ? 'inline-quick-add' : editingTransaction);
+        const editKey = editingTransaction.id ?? editingTransaction;
         if (initializedEditKeyRef.current === editKey) return;
         initializedEditKeyRef.current = editKey;
 
@@ -97,7 +92,7 @@ function AddExpenseForm({
         } else {
             setPersonName('');
         }
-    }, [isEditMode, editingTransaction, categories, inlineQuickAddEdit]);
+    }, [isEditMode, editingTransaction, categories]);
 
     const resetForm = () => {
         setExpenseName('');
@@ -160,7 +155,7 @@ function AddExpenseForm({
             const label = transactionType === 'spend' ? 'Expense' : 'Income';
             if (isEditMode) {
                 await onUpdateExpense(newTransaction);
-                toast.success(inlineQuickAddEdit ? 'Draft updated' : `${label} updated successfully!`);
+                toast.success(`${label} updated successfully!`);
             } else {
                 await onAddExpense(newTransaction);
                 toast.success(`${label} added successfully!`);
@@ -183,25 +178,11 @@ function AddExpenseForm({
         : (isBorrowed || isBorrowedPay)
             ? TRANSACTION_TYPES.TOOK
             : undefined;
-    const FormContainer = inlineQuickAddEdit ? 'div' : 'form';
-    const getConfidence = (field) => quickAddConfidence?.[`${field}Confidence`] || 'high';
-    const getStatus = (field) => quickAddConfidence?.[`${field}Status`] || (getConfidence(field) === 'high' ? 'confirmed' : 'pending');
-    const confirmField = (field) => onConfirmQuickAddField?.(field);
-    const fieldClassName = (field) => `${styles.quickAddReviewField} ${styles[`quickAddReviewField${getStatus(field) === 'confirmed' ? 'confirmed' : getConfidence(field)}`]}`;
-    const inputClassName = (field) => inlineQuickAddEdit ? styles[`quickAddInput${getStatus(field) === 'confirmed' ? 'confirmed' : getConfidence(field)}`] : '';
-    const FieldIndicator = ({ field, label }) => {
-        const confidence = getConfidence(field);
-        const confirmed = getStatus(field) === 'confirmed';
-        const Icon = confirmed ? CheckCircleFill : confidence === 'low' ? ExclamationCircleFill : ExclamationTriangleFill;
-        return <button type="button" className={`${styles.quickAddFieldIndicator} ${field === 'date' ? styles.quickAddDateIndicator : ''}`} onClick={() => confirmField(field)} title={confirmed ? `${label} confirmed` : `${label} needs review`} aria-label={confirmed ? `Confirm ${label}` : `Review ${label}`}><Icon /></button>;
-    };
-    FieldIndicator.propTypes = { field: PropTypes.string.isRequired, label: PropTypes.string.isRequired };
-
     return (
-        <FormContainer onSubmit={inlineQuickAddEdit ? undefined : handleSubmit} className={`${styles.formSection} ${inlineQuickAddEdit ? styles.inlineQuickAddForm : ''}`}>
+        <form onSubmit={handleSubmit} className={styles.formSection}>
             <div
                 ref={editScrollTargetRef}
-                className={`${styles.manualFormContent} ${!inlineQuickAddEdit && quickAddStatus === 'review' ? styles.manualFormHidden : ''}`}
+                className={`${styles.manualFormContent} ${quickAddStatus === 'review' ? styles.manualFormHidden : ''}`}
             >
             {/* -- Header --------------------------------------------------- */}
             <div className={styles.formHeader}>
@@ -218,7 +199,6 @@ function AddExpenseForm({
                     value={transactionType}
                     onChange={type => toggleHandler(type)}
                     showLabel={false}
-                    compact={inlineQuickAddEdit}
                 />
             </div>
 
@@ -236,19 +216,15 @@ function AddExpenseForm({
                         </button>
                     )}
                 </div>
-                <div className={`${styles.quickAddInputControl} ${inlineQuickAddEdit ? fieldClassName('category') : ''}`}>
-                    <CategorySelectDropdown
-                        value={category}
-                        onChange={(value) => { setCategory(value); confirmField('category'); }}
-                        type={transactionType}
-                        placeholder="Search category..."
-                        confidenceState={inlineQuickAddEdit ? (getStatus('category') === 'confirmed' ? 'confirmed' : getConfidence('category')) : undefined}
-                    />
-                    {inlineQuickAddEdit && <FieldIndicator field="category" label="Category" />}
-                </div>
+                <CategorySelectDropdown
+                    value={category}
+                    onChange={setCategory}
+                    type={transactionType}
+                    placeholder="Search category..."
+                />
                 <div className={styles.topCategoriesRow}>
                     <TopCategories
-                        selectedCategory={(value) => { setCategory(value); confirmField('category'); }}
+                        selectedCategory={setCategory}
                         transactionType={transactionType}
                         onGoToCategories={onGoToCategories}
                     />
@@ -260,28 +236,19 @@ function AddExpenseForm({
                 <Col xs={5}>
                     <div className={styles.formGroup}>
                         <label>Amount *</label>
-                        <div className={`${styles.quickAddInputControl} ${inlineQuickAddEdit ? fieldClassName('amount') : ''}`}>
-                            <AmountInput className={inputClassName('amount')} placeholder="0.00 or 10+5" value={amount} onValueChange={(value) => { setAmount(value); confirmField('amount'); }} onInvalidExpression={(msg) => toast.error(msg)} />
-                            {inlineQuickAddEdit && <FieldIndicator field="amount" label="Amount" />}
-                        </div>
+                        <AmountInput placeholder="0.00 or 10+5" value={amount} onValueChange={setAmount} onInvalidExpression={(msg) => toast.error(msg)} />
                     </div>
                 </Col>
                 <Col xs={7}>
                     {isLendingTransaction ? (
                         <div className={styles.formGroup}>
                             <label>Person Name *</label>
-                            <div className={`${styles.quickAddInputControl} ${inlineQuickAddEdit ? fieldClassName('name') : ''}`}>
-                                <PersonNameDropdown value={personName} onChange={(value) => { setPersonName(value); confirmField('name'); }} placeholder="Person name..." type={personNameType} />
-                                {inlineQuickAddEdit && <FieldIndicator field="name" label="Person name" />}
-                            </div>
+                            <PersonNameDropdown value={personName} onChange={setPersonName} placeholder="Person name..." type={personNameType} />
                         </div>
                     ) : (
                         <div className={styles.formGroup}>
                             <label>Name *</label>
-                            <div className={`${styles.quickAddInputControl} ${inlineQuickAddEdit ? fieldClassName('name') : ''}`}>
-                                <input className={inputClassName('name')} type="text" placeholder="e.g. Coffee, Groceries..." value={expenseName} onChange={(e) => { setExpenseName(e.target.value); confirmField('name'); }} />
-                                {inlineQuickAddEdit && <FieldIndicator field="name" label="Expense name" />}
-                            </div>
+                            <input type="text" placeholder="e.g. Coffee, Groceries..." value={expenseName} onChange={(e) => setExpenseName(e.target.value)} />
                         </div>
                     )}
                 </Col>
@@ -291,10 +258,7 @@ function AddExpenseForm({
             <Row className="g-2">
                 <Col xs={(isLent || isBorrowed) ? 6 : 12}>
                     <div className={styles.formGroup}>
-                        <div className={`${styles.quickAddInputControl} ${inlineQuickAddEdit ? fieldClassName('date') : ''}`}>
-                            <DatePickerInput inputClassName={inputClassName('date')} label="Date *" value={date} onChange={(val) => { if (val) { setDate(val); confirmField('date'); confirmField('time'); } }} maxDate={formatLocalDate(new Date())} required placeholder="Select date & time" showTimeSelect />
-                            {inlineQuickAddEdit && <FieldIndicator field="date" label="Date and time" />}
-                        </div>
+                        <DatePickerInput label="Date *" value={date} onChange={setDate} maxDate={formatLocalDate(new Date())} required placeholder="Select date & time" showTimeSelect />
                     </div>
                 </Col>
                 {(isLent || isBorrowed) && (
@@ -314,7 +278,7 @@ function AddExpenseForm({
             </Row>
 
             {/* -- Payment Method ------------------------------------------- */}
-            <PaymentMethodSelector compact={inlineQuickAddEdit} value={paymentMethodId} onChange={(value) => { setPaymentMethodId(value); confirmField('paymentMethod'); }} />
+            <PaymentMethodSelector value={paymentMethodId} onChange={setPaymentMethodId} />
 
             {/* -- Notes --------------------------------------------------- */}
             <div className={styles.formGroup}>
@@ -329,16 +293,16 @@ function AddExpenseForm({
 
             {/* -- Submit -------------------------------------------------- */}
             <div className="d-flex gap-2">
-                <button type={inlineQuickAddEdit ? 'button' : 'submit'} onClick={inlineQuickAddEdit ? handleSubmit : undefined} className={styles.submitBtn} disabled={isSubmitting}>
+                <button type="submit" className={styles.submitBtn} disabled={isSubmitting}>
                     {isSubmitting ? (
                         <>
                             <Spinner animation="border" size="sm" style={{ width: '16px', height: '16px', marginRight: '0.4rem' }} />
-                            {isEditMode ? (inlineQuickAddEdit ? 'Saving...' : 'Updating...') : 'Adding...'}
+                            {isEditMode ? 'Updating...' : 'Adding...'}
                         </>
                     ) : (
                         <>
                             <Plus size={18} style={{ marginRight: '0.4rem' }} />
-                            {isEditMode ? (inlineQuickAddEdit ? 'Save' : 'Update') : `Add ${transactionType === 'spend' ? 'Expense' : 'Income'}`}
+                            {isEditMode ? 'Update' : `Add ${transactionType === 'spend' ? 'Expense' : 'Income'}`}
                         </>
                     )}
                 </button>
@@ -354,7 +318,7 @@ function AddExpenseForm({
                 )}
             </div>
             </div>
-        </FormContainer>
+        </form>
     );
 }
 
@@ -365,9 +329,6 @@ AddExpenseForm.propTypes = {
     isEditMode: PropTypes.bool,
     onCancelEdit: PropTypes.func,
     onGoToCategories: PropTypes.func,
-    inlineQuickAddEdit: PropTypes.bool,
-    quickAddConfidence: PropTypes.object,
-    onConfirmQuickAddField: PropTypes.func,
     editScrollTargetRef: PropTypes.shape({ current: PropTypes.any }),
 };
 
