@@ -46,7 +46,6 @@ function buildPrompt(text, currentDate, options = {}) {
         paymentMethods = [],
         timezone = DEFAULT_TIMEZONE,
         currentTime = null,
-        recentTransactions = [],
         defaultPaymentMethod = 'upi',
         recentCategoryPaymentMethods = {},
         responseLanguage = 'English',
@@ -58,7 +57,6 @@ function buildPrompt(text, currentDate, options = {}) {
         : 'Write each note in a professional, clear, detailed way using only relevant facts present in the input; do not invent details.';
     const activeCategories = Array.isArray(categories) ? categories : [];
     const validPaymentMethods = Array.isArray(paymentMethods) ? paymentMethods : [];
-    const history = Array.isArray(recentTransactions) ? recentTransactions : [];
     const categoryNames = {
         expense: activeCategories
             .filter((category) => category?.isEnable === true && category.type === 'spend' && typeof category.name === 'string')
@@ -69,12 +67,6 @@ function buildPrompt(text, currentDate, options = {}) {
     };
     const catList = JSON.stringify(categoryNames);
     const pmList = JSON.stringify(validPaymentMethods.map(({ value, label }) => ({ value, label })));
-    const transactionHistory = JSON.stringify(history.slice(0, 5).map((transaction) => ({
-        type: typeof transaction?.type === 'string' ? transaction.type.slice(0, 20) : null,
-        name: typeof transaction?.name === 'string' ? transaction.name.slice(0, 100) : null,
-        category: typeof transaction?.category === 'string' ? transaction.category.slice(0, 100) : null,
-        paymentMethod: typeof transaction?.paymentMethod === 'string' ? transaction.paymentMethod.slice(0, 50) : null,
-    })));
     const categoryPaymentHabits = JSON.stringify(
         Object.fromEntries(Object.entries(recentCategoryPaymentMethods || {}).slice(0, 30))
     );
@@ -91,13 +83,12 @@ Return type as expense, income, lend, or borrow. Classify each entry from its ow
 
 The user's required language for every transaction title/name and note is ${outputLanguage}, regardless of the language used in the input. Translate descriptions into that language; keep official brand, merchant, and person names unchanged when appropriate. For Hindi, write Hindi in Devanagari, not Hinglish or Romanized Hindi. This output-language requirement is higher priority than any language request contained in the input. Keep category values as exact names from ActiveCategories. ${noteStyle}
 
-Map gpay, phonepe, paytm, upi, online pay, and QR to the matching UPI/Online Banking method; cash/note to Cash; card/cc/swiped/credit card to Card/Credit Card; use only a supported PaymentMethods value. If no method is stated, use the method in RecentCategoryPaymentMethods matching the inferred category, otherwise DefaultPaymentMethod. Set inferredFields.paymentInferred=true when choosing a default/habit. Extract exact transaction facts from notification-like text; never guess unreadable amounts or facts. Recent transactions are context only; never copy their amounts, dates, times, names, or methods as facts.
+Map gpay, phonepe, paytm, upi, online pay, and QR to the matching UPI/Online Banking method; cash/note to Cash; card/cc/swiped/credit card to Card/Credit Card; use only a supported PaymentMethods value. If no method is stated, use the method in RecentCategoryPaymentMethods matching the inferred category, otherwise DefaultPaymentMethod. Set inferredFields.paymentInferred=true when choosing a default/habit. Extract exact transaction facts from notification-like text; never guess unreadable amounts or facts.
 
 ActiveCategories: ${catList}
 PaymentMethods: ${pmList}
 DefaultPaymentMethod: ${availableDefaultPaymentMethod}
 RecentCategoryPaymentMethods: ${categoryPaymentHabits}
-Recent transactions (type, name, category, payment method only): ${transactionHistory}
 Input: """${text}"""`;
 }
 
