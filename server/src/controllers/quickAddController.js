@@ -60,31 +60,6 @@ async function getPaymentMethods() {
     }
 }
 
-async function getRecentTransactions(uid) {
-    const snapshot = await db.collection('users')
-        .doc(uid)
-        .collection('dailySpends')
-        .orderBy('createdAt', 'desc')
-        .limit(50)
-        .get();
-
-    return snapshot.docs
-        .filter((doc) => doc.data().isCreditCardCompanion !== true)
-        .map((doc) => {
-            const transaction = doc.data();
-            const textOrNull = (value, maxLength) => (
-                typeof value === 'string' ? value.slice(0, maxLength) : null
-            );
-            return {
-                type: textOrNull(transaction.type, 20),
-                name: textOrNull(transaction.name, 100),
-                category: textOrNull(transaction.categoryName || transaction.category, 100),
-                categoryId: textOrNull(transaction.categoryId, 100),
-                paymentMethod: textOrNull(transaction.paymentMethodId, 50),
-            };
-        });
-}
-
 async function getQuickAddPreferences(uid) {
     const snapshot = await db.collection('users')
         .doc(uid)
@@ -196,19 +171,14 @@ const parse = async (req, res) => {
 
         const uid = req.uid; // set by auth middleware
 
-        // Provide optional context to the AI — helps mapping but not required.
-        const [categories, paymentMethods, recentTransactions, preferences, responsePreferences] = await Promise.all([
+        // Provide active categories and configured payment methods without transaction history.
+        const [categories, paymentMethods, preferences, responsePreferences] = await Promise.all([
             getUserCategories(uid),
             getPaymentMethods(),
-            getRecentTransactions(uid),
             getQuickAddPreferences(uid),
             getResponsePreferences(uid),
         ]);
         const categoryNamesById = new Map(categories.map((category) => [category.id, category.name]));
-        const categoryNamesByName = new Map(
-            categories.map((category) => [String(category.name).toLowerCase(), category.name])
-        );
-        const paymentMethodLabels = new Map(paymentMethods.map((method) => [method.value, method.label]));
         const categoryPaymentHabits = {};
         const clientCategoryPaymentMethods = recentCategoryPaymentMethods
             && typeof recentCategoryPaymentMethods === 'object'
@@ -229,21 +199,6 @@ const parse = async (req, res) => {
             });
         }
 
-        const promptHistory = recentTransactions.map(({ type, name, category, categoryId, paymentMethod }) => {
-            const categoryValue = category || categoryId;
-            const categoryName = typeof categoryValue === 'string'
-                ? categoryNamesById.get(categoryValue) || categoryNamesByName.get(categoryValue.toLowerCase()) || null
-                : null;
-            if (categoryName && isSupportedContextValue(paymentMethod) && !categoryPaymentHabits[categoryName]) {
-                categoryPaymentHabits[categoryName] = paymentMethod;
-            }
-            return {
-                type,
-                name,
-                category: categoryName,
-                paymentMethod: paymentMethodLabels.get(paymentMethod) || null,
-            };
-        });
         const { currentDate, currentTime, timezone } = clientDateTime;
         const defaultPaymentMethod = preferences.defaultPaymentMethod || 'upi';
 
@@ -255,7 +210,6 @@ const parse = async (req, res) => {
             categories,
             paymentMethods,
             timezone,
-            recentTransactions: promptHistory,
             defaultPaymentMethod,
             recentCategoryPaymentMethods: categoryPaymentHabits,
             responseLanguage: responsePreferences.language,
