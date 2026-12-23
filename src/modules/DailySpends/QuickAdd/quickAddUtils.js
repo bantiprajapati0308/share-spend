@@ -83,6 +83,19 @@ export const getReviewSaveState = (transactions = []) => {
     };
 };
 
+export const getIncompleteTransactionFields = (transactions = []) =>
+    transactions.flatMap((transaction, index) => {
+        const values = {
+            name: transaction.name,
+            amount: Number(transaction.amount),
+            category: transaction.categoryId,
+            paymentMethod: transaction.paymentMethod,
+        };
+        return Object.keys(values)
+            .filter((field) => !values[field])
+            .map((field) => ({ index, field }));
+    });
+
 export const categoryForId = (categories, categoryId) =>
     categories.find((category) => category.id === categoryId) || null;
 

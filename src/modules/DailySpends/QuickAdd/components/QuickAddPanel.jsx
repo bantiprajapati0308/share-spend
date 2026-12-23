@@ -7,8 +7,9 @@ import { toast } from 'react-toastify';
 import { quickAddApi } from '../../../../services/api/quickAddApi';
 import { cancelQuickAdd, parseFailed, parseStarted, parseSucceeded, removeQuickTransaction, resetQuickAdd, setPrompt, updateQuickTransaction } from '../../../../redux/quickAddSlice';
 import AIInputComposer from '../../../../components/common/AIInputComposer';
-import { categoryForId, getReviewSaveState, transactionPayload } from '../quickAddUtils';
+import { categoryForId, getIncompleteTransactionFields, getReviewSaveState, transactionPayload } from '../quickAddUtils';
 import QuickAddReview from './QuickAddReview';
+import QuickAddProcessing from './QuickAddProcessing';
 import styles from '../QuickAdd.module.scss';
 
 const pad = (value) => String(value).padStart(2, '0');
@@ -68,8 +69,9 @@ function QuickAddPanel({ categories, onAddTransactionsBulk }) {
             return;
         }
 
-        const incomplete = transactions.find((transaction) => !transaction.name || !Number(transaction.amount) || !transaction.categoryId || !transaction.paymentMethod);
-        if (incomplete) return toast.error('Select a category and payment method, and check the name and amount before saving.');
+        if (getIncompleteTransactionFields(transactions).length) {
+            return toast.error('Select a category and payment method, and check the name and amount before saving.');
+        }
 
         setSaving(true);
         try {
@@ -123,7 +125,7 @@ function QuickAddPanel({ categories, onAddTransactionsBulk }) {
                     placeholder="Describe transactions..."
                     busy={status === 'loading'}
                 />
-                {status === 'loading' && <div className={styles.processing}><span className={styles.processingOrb} /><div><strong>Analyzing your input…</strong><small>Finding transactions, categories, dates and payment methods.</small></div></div>}
+                {status === 'loading' && <QuickAddProcessing />}
                 {status === 'error' && <div className={styles.parseError}><XCircleFill size={17} /> {error || 'Unable to analyze this input. Please try again.'}</div>}
             </>}
             {status === 'review' && (
