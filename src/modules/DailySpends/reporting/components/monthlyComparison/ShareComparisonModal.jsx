@@ -4,6 +4,7 @@ import { Button, Modal } from 'react-bootstrap';
 import { ClipboardCheck, Copy } from 'react-bootstrap-icons';
 import { toast } from 'react-toastify';
 import { formatYearlyCurrency } from '../../yearlyReportUtils';
+import { getNetPositionLabel } from '../../monthlyComparisonUtils';
 import styles from '../../MonthlyComparison.module.scss';
 import { categoryChangePropType, monthlyMetricsPropType } from './propTypes';
 
@@ -32,7 +33,7 @@ function ShareComparisonModal({
       `Monthly comparison: ${baselineLabel} vs ${currentLabel}`,
       `${currentLabel} income: ${formatYearlyCurrency(current.incomeTotal)} (baseline ${formatYearlyCurrency(baseline.incomeTotal)})`,
       `${currentLabel} expenses: ${formatYearlyCurrency(current.expenseTotal)} (baseline ${formatYearlyCurrency(baseline.expenseTotal)})`,
-      `${currentLabel} net savings: ${formatYearlyCurrency(current.netSaved)} (baseline ${formatYearlyCurrency(baseline.netSaved)})`,
+      `${currentLabel}: ${getNetPositionLabel(current.netSaved)} ${formatYearlyCurrency(Math.abs(current.netSaved))} (baseline ${getNetPositionLabel(baseline.netSaved)} ${formatYearlyCurrency(Math.abs(baseline.netSaved))})`,
       `View: ${paceLabel}`,
       ...(topChanges.length ? [`Largest category changes: ${topChanges.join('; ')}`] : []),
     ].join('\n');
