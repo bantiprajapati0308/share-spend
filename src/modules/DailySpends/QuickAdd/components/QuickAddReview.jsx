@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { CheckCircleFill, Cpu, ExclamationCircleFill, InfoCircle } from 'react-bootstrap-icons';
 import QuickAddReviewCard from './QuickAddReviewCard';
-import { getFirstUnresolvedLowConfidence, getReviewSaveState } from '../quickAddUtils';
+import { getFirstUnresolvedLowConfidence, getIncompleteTransactionFields, getReviewSaveState } from '../quickAddUtils';
 import styles from '../QuickAdd.module.scss';
 
 function QuickAddReview({ transactions, categories, paymentMethods, warnings, tokenUsage, onChange, onRemove, onSave, saving }) {
@@ -17,38 +17,60 @@ function QuickAddReview({ transactions, categories, paymentMethods, warnings, to
     const [showReviewMessages, setShowReviewMessages] = useState(false);
     const [showTokenUsage, setShowTokenUsage] = useState(false);
     const [showValidationAlert, setShowValidationAlert] = useState(false);
+    const [showRequiredErrors, setShowRequiredErrors] = useState(false);
     const reviewInfoRef = useRef(null);
     const tokenUsageRef = useRef(null);
     const highlightTimeoutRef = useRef(null);
-    const highlightedFieldRef = useRef(null);
+    const highlightedFieldsRef = useRef([]);
     const firstUnresolvedField = getFirstUnresolvedLowConfidence(transactions);
 
-    const focusLowConfidenceField = useCallback((transactionIndex, field) => {
-        const fieldElement = document.getElementById(`quick-add-field-${transactionIndex}-${field}`);
-        if (!fieldElement) return;
-
-        highlightedFieldRef.current?.classList.remove(styles.fieldNeedsAttention);
+    const highlightFields = useCallback((fields) => {
+        highlightedFieldsRef.current.forEach((element) => element.classList.remove(styles.fieldNeedsAttention));
         if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
-        fieldElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        fieldElement.classList.add(styles.fieldNeedsAttention);
-        highlightedFieldRef.current = fieldElement;
-        fieldElement.querySelector('input, select, textarea, [role="combobox"]')?.focus({ preventScroll: true });
+
+        const elements = fields
+            .map(({ index, field }) => document.getElementById(`quick-add-field-${index}-${field}`))
+            .filter(Boolean);
+        highlightedFieldsRef.current = elements;
+        elements.forEach((element) => {
+            // Restart the animation when Save is tapped again before it finishes.
+            element.getBoundingClientRect();
+            element.classList.add(styles.fieldNeedsAttention);
+        });
+
+        const firstElement = elements[0];
+        if (firstElement) {
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            firstElement.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+            firstElement.querySelector('input, select, textarea, [role="combobox"]')?.focus({ preventScroll: true });
+        }
 
         highlightTimeoutRef.current = setTimeout(() => {
-            fieldElement.classList.remove(styles.fieldNeedsAttention);
-            highlightedFieldRef.current = null;
+            elements.forEach((element) => element.classList.remove(styles.fieldNeedsAttention));
+            highlightedFieldsRef.current = [];
             highlightTimeoutRef.current = null;
         }, 1800);
     }, []);
 
+    const focusLowConfidenceField = useCallback((transactionIndex, field) => {
+        highlightFields([{ index: transactionIndex, field }]);
+    }, [highlightFields]);
+
     const handleSave = useCallback(() => {
+        const incompleteFields = getIncompleteTransactionFields(transactions);
+        if (incompleteFields.length) {
+            setShowRequiredErrors(true);
+            highlightFields(incompleteFields);
+            onSave();
+            return;
+        }
         if (firstUnresolvedField) {
             setShowValidationAlert(true);
             focusLowConfidenceField(firstUnresolvedField.index, firstUnresolvedField.field);
             return;
         }
         onSave();
-    }, [firstUnresolvedField, focusLowConfidenceField, onSave]);
+    }, [transactions, firstUnresolvedField, highlightFields, focusLowConfidenceField, onSave]);
 
     useEffect(() => {
         if (!firstUnresolvedField) setShowValidationAlert(false);
@@ -56,7 +78,7 @@ function QuickAddReview({ transactions, categories, paymentMethods, warnings, to
 
     useEffect(() => () => {
         if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
-        highlightedFieldRef.current?.classList.remove(styles.fieldNeedsAttention);
+        highlightedFieldsRef.current.forEach((element) => element.classList.remove(styles.fieldNeedsAttention));
     }, []);
 
     useEffect(() => {
@@ -104,7 +126,7 @@ function QuickAddReview({ transactions, categories, paymentMethods, warnings, to
                 </div>
             )}
             <div className={styles.reviewHeading}>
-                <div><span className={styles.foundPill}><CheckCircleFill size={14} /> {transactions.length} draft{transactions.length === 1 ? '' : 's'} ready</span><h4>Check details, then save</h4></div>
+                <div><span className={styles.foundPill}><CheckCircleFill size={14} /> {transactions.length} draft{transactions.length === 1 ? '' : 's'} found</span><h4>Check details, then save</h4></div>
                 <div className={styles.reviewHeadingActions}>
                     {tokenUsage && <span ref={tokenUsageRef} className={`${styles.tokenUsageWrap} ${showTokenUsage ? styles.tokenUsageTooltipOpen : ''}`}>
                         <button
@@ -143,7 +165,7 @@ function QuickAddReview({ transactions, categories, paymentMethods, warnings, to
             </div>
             <div className={styles.reviewList}>{transactions.map((transaction, index) => (
                 <QuickAddReviewCard
-                    key={`${transaction.name}-${index}`}
+                    key={index}
                     transaction={transaction}
                     index={index}
                     categories={categories}
@@ -151,6 +173,7 @@ function QuickAddReview({ transactions, categories, paymentMethods, warnings, to
                     onChange={onChange}
                     onRemove={onRemove}
                     onFocusField={focusLowConfidenceField}
+                    showRequiredErrors={showRequiredErrors}
                 />
             ))}</div>
             <div className={styles.reviewFooter}>
@@ -165,7 +188,7 @@ function QuickAddReview({ transactions, categories, paymentMethods, warnings, to
                         ? 'Saving…'
                         : saveState.disabled
                             ? `Fix ${saveState.unresolvedCount} Required`
-                            : `Save (${transactions.length}) · Enter`}
+                            : `Save (${transactions.length})`}
                 </button>
             </div>
         </section>

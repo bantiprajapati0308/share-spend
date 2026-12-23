@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { CheckCircleFill, ExclamationCircleFill, ExclamationTriangleFill, Trash3 } from 'react-bootstrap-icons';
-import { categoryForId, displayPaymentMethod, getFieldExplanation } from '../quickAddUtils';
+import { categoryForId, displayPaymentMethod, getFieldExplanation, getIncompleteTransactionFields } from '../quickAddUtils';
 import DatePickerInput from '../../../../utils/DatePickerInput';
 import { formatLocalDate } from '../../utils/dateUtils';
 import PersonNameDropdown from '../../../../components/common/PersonNameDropdown';
@@ -15,6 +15,7 @@ function ReviewField({
     index,
     confidence,
     status,
+    invalid = false,
     onConfirm,
     onFocusField,
     prefix,
@@ -38,12 +39,12 @@ function ReviewField({
             className={`${styles.reviewValue} ${styles[`reviewField${field[0].toUpperCase()}${field.slice(1)}`]}`}
         >
             <span>{label}</span>
-            <div className={`${styles.reviewInputWrap} ${styles[`reviewControl${tone}`]}`}>
+            <div className={`${styles.reviewInputWrap} ${showIndicator ? styles.reviewInputWrapWithIndicator : ''} ${styles[`reviewControl${tone}`]} ${invalid ? styles.reviewInputInvalid : ''}`}>
                 {prefix && <span className={styles.reviewAmountPrefix}>{prefix}</span>}
                 {children}
                 {showIndicator && (
                     isVerified
-                        ? <span className={`${styles.reviewFieldIndicator} ${styles.reviewFieldVerified}`} role="img" aria-label={`${label} verified`}><IndicatorIcon size={16} /></span>
+                        ? <span className={`${styles.reviewFieldIndicator} ${styles.reviewFieldVerified}`} role="img" aria-label={`${label} verified`}><IndicatorIcon size={16} aria-hidden="true" /></span>
                         : <button
                             type="button"
                             className={`${styles.reviewFieldIndicator} ${confidence === 'low' ? styles.reviewFieldLow : styles.reviewFieldMedium}`}
@@ -51,7 +52,7 @@ function ReviewField({
                             aria-label={confidence === 'low' ? `Review ${label}` : `Confirm ${label}`}
                             title={confidence === 'low' ? getFieldExplanation(field, confidence) : `Confirm ${label}`}
                         >
-                            <IndicatorIcon size={16} />
+                            <IndicatorIcon size={16} aria-hidden="true" />
                         </button>
                 )}
             </div>
@@ -65,6 +66,7 @@ ReviewField.propTypes = {
     index: PropTypes.number.isRequired,
     confidence: PropTypes.oneOf(['high', 'medium', 'low']).isRequired,
     status: PropTypes.string.isRequired,
+    invalid: PropTypes.bool,
     onConfirm: PropTypes.func.isRequired,
     onFocusField: PropTypes.func.isRequired,
     prefix: PropTypes.node,
@@ -75,7 +77,7 @@ ReviewField.defaultProps = {
     prefix: null,
 };
 
-function QuickAddReviewCard({ transaction, index, categories, paymentMethods, onChange, onRemove, onFocusField }) {
+function QuickAddReviewCard({ transaction, index, categories, paymentMethods, onChange, onRemove, onFocusField, showRequiredErrors = false }) {
     const category = categoryForId(categories, transaction.categoryId);
     const transactionTypeLabel = ({
         expense: 'Expense',
@@ -93,11 +95,13 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
         ? 'Person name'
         : ['income', 'borrow'].includes(transaction.type) ? 'Income name' : 'Expense name';
     const update = (changes) => onChange(index, changes);
+    const incompleteFields = showRequiredErrors ? getIncompleteTransactionFields([transaction]) : [];
     const stateFor = (field) => {
         const confidence = transaction[`${field}Confidence`] || 'high';
         return {
             confidence,
             status: transaction[`${field}Status`] || (confidence === 'high' ? 'verified' : 'pending'),
+            invalid: incompleteFields.some((item) => item.field === field),
         };
     };
     const dateStates = [stateFor('date'), stateFor('time')];
@@ -167,6 +171,7 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
                         />
                         : <input
                             aria-label={`Title for transaction ${index + 1}`}
+                            aria-invalid={stateFor('name').invalid || undefined}
                             value={transaction.name || ''}
                             onChange={(event) => confirmEditedField('name', { name: event.target.value, title: event.target.value })}
                         />}
@@ -175,7 +180,9 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
                 <ReviewField field="amount" label="Amount" index={index} {...stateFor('amount')} onConfirm={confirmField} onFocusField={onFocusField} prefix="₹">
                     <input
                         aria-label={`Amount for transaction ${index + 1}`}
+                        aria-invalid={stateFor('amount').invalid || undefined}
                         type="number"
+                        inputMode="decimal"
                         min="0"
                         step="0.01"
                         value={transaction.amount ?? ''}
@@ -188,6 +195,7 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
                 <ReviewField field="category" label="Category" index={index} {...stateFor('category')} onConfirm={confirmField} onFocusField={onFocusField}>
                     <select
                         aria-label={`Category for transaction ${index + 1}`}
+                        aria-invalid={stateFor('category').invalid || undefined}
                         value={transaction.categoryId || ''}
                         onChange={(event) => {
                             const selectedCategory = availableCategories.find((option) => option.id === event.target.value);
@@ -205,6 +213,7 @@ function QuickAddReviewCard({ transaction, index, categories, paymentMethods, on
                 <ReviewField field="paymentMethod" label="Payment method" index={index} {...stateFor('paymentMethod')} onConfirm={confirmField} onFocusField={onFocusField}>
                     <select
                         aria-label={`Payment method for transaction ${index + 1}`}
+                        aria-invalid={stateFor('paymentMethod').invalid || undefined}
                         value={transaction.paymentMethod || ''}
                         onChange={(event) => confirmEditedField('paymentMethod', { paymentMethod: event.target.value || null })}
                     >
@@ -248,6 +257,7 @@ QuickAddReviewCard.propTypes = {
     onChange: PropTypes.func.isRequired,
     onRemove: PropTypes.func.isRequired,
     onFocusField: PropTypes.func.isRequired,
+    showRequiredErrors: PropTypes.bool,
 };
 
 export default QuickAddReviewCard;

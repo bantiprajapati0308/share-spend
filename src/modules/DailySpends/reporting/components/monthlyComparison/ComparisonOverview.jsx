@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { ArrowDownRight, ArrowUpRight, PiggyBank, Wallet2 } from 'react-bootstrap-icons';
 import { formatYearlyCurrency } from '../../yearlyReportUtils';
+import { getNetPositionLabel } from '../../monthlyComparisonUtils';
 import KeyShiftHighlights from './KeyShiftHighlights';
 import styles from '../../MonthlyComparison.module.scss';
 import { categoryChangePropType, monthlyMetricsPropType } from './propTypes';
@@ -126,7 +127,26 @@ function ComparisonOverview({
   categoryChanges,
 }) {
   const netChange = current.netSaved - baseline.netSaved;
-  const netTone = netChange >= 0 ? styles.savingText : styles.increaseText;
+  const netTone = netChange > 0
+    ? styles.savingText
+    : netChange < 0
+      ? styles.increaseText
+      : styles.neutralText;
+  const currentPositionTone = current.netSaved === baseline.netSaved
+    ? styles.neutralText
+    : current.netSaved > baseline.netSaved
+      ? styles.savingText
+      : styles.increaseText;
+  const baselinePositionTone = baseline.netSaved === current.netSaved
+    ? styles.neutralText
+    : baseline.netSaved > current.netSaved
+      ? styles.savingText
+      : styles.increaseText;
+  const savingsRateLabel = current.netSaved < 0
+    ? current.incomeTotal > 0
+      ? `${Math.abs(current.savingsRate).toFixed(0)}% overspent`
+      : 'Overspend'
+    : `${current.savingsRate.toFixed(0)}% saved`;
 
   return (
     <div className={styles.overviewContent}>
@@ -137,20 +157,28 @@ function ComparisonOverview({
             <span className={styles.sectionEyebrow}>NET SAVINGS</span>
             <p>Income minus full paid expenses</p>
           </div>
-          <span className={styles.savingsRate}>
-            {current.savingsRate.toFixed(0)}% saved
+          <span className={`${styles.savingsRate} ${current.netSaved < 0 ? styles.savingsRateDeficit : ''}`}>
+            {savingsRateLabel}
           </span>
         </div>
         <div className={styles.savingsHeroValues}>
           <div>
             <small>{currentLabel}</small>
-            <strong className={current.netSaved < 0 ? styles.increaseText : ''}>
-              {formatYearlyCurrency(current.netSaved)}
+            <strong className={currentPositionTone}>
+              {formatYearlyCurrency(Math.abs(current.netSaved))}
             </strong>
+            <span className={`${styles.netPositionLabel} ${currentPositionTone}`}>
+              {getNetPositionLabel(current.netSaved)}
+            </span>
           </div>
           <div className={styles.heroBaseline}>
             <small>{baselineLabel}</small>
-            <strong>{formatYearlyCurrency(baseline.netSaved)}</strong>
+            <strong className={baselinePositionTone}>
+              {formatYearlyCurrency(Math.abs(baseline.netSaved))}
+            </strong>
+            <span className={`${styles.netPositionLabel} ${baselinePositionTone}`}>
+              {getNetPositionLabel(baseline.netSaved)}
+            </span>
           </div>
         </div>
         <div className={styles.netChange}>
