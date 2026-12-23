@@ -17,6 +17,12 @@ export const getMonthLabel = ({ year, month }, options = { month: 'long', year: 
     new Date(Date.UTC(year, month, 1))
   );
 
+export const getNetPositionLabel = (netSaved) => {
+  if (netSaved < 0) return 'Overspend';
+  if (netSaved > 0) return 'Saved';
+  return 'Break-even';
+};
+
 export const getThreeMonthBaseline = (period) => {
   const endKey = getMonthPeriodKey(period);
   return [endKey - 3, endKey - 2, endKey - 1].map(getMonthPeriodFromKey);
